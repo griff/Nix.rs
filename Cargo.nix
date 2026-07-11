@@ -63,6 +63,16 @@ rec {
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
+    "nix-build" = rec {
+      packageId = "nix-build";
+      build = internal.buildRustCrateWithFeatures {
+        packageId = "nix-build";
+      };
+
+      # Debug support which might change between releases.
+      # File a bug if you depend on any for non-debug work!
+      debug = internal.debugCrate { inherit packageId; };
+    };
     "nix-docker-build" = rec {
       packageId = "nix-docker-build";
       build = internal.buildRustCrateWithFeatures {
@@ -1680,6 +1690,42 @@ rec {
         edition = "2021";
         sha256 = "0xb6pjza43irrl99axbhs12pxq4sr8x7xd36p703j57f5i3n2kxr";
 
+      };
+      "clicolors-control" = rec {
+        crateName = "clicolors-control";
+        version = "1.0.1";
+        edition = "2015";
+        sha256 = "07klix8nbpwk0cg1k4h0kkiijm1jxvrzndqdkr7dqr6xvkjjw24h";
+        libName = "clicolors_control";
+        authors = [
+          "Armin Ronacher <armin.ronacher@active-4.com>"
+        ];
+        dependencies = [
+          {
+            name = "atty";
+            packageId = "atty";
+            target = { target, features }: (target."windows" or false);
+          }
+          {
+            name = "lazy_static";
+            packageId = "lazy_static";
+          }
+          {
+            name = "libc";
+            packageId = "libc";
+            target = { target, features }: (target."unix" or false);
+          }
+          {
+            name = "winapi";
+            packageId = "winapi";
+            target = { target, features }: (target."windows" or false);
+            features = [ "winbase" "handleapi" "consoleapi" "processenv" ];
+          }
+        ];
+        features = {
+          "default" = [ "terminal_autoconfig" ];
+        };
+        resolvedDefaultFeatures = [ "default" "terminal_autoconfig" ];
       };
       "colorchoice" = rec {
         crateName = "colorchoice";
@@ -5345,6 +5391,12 @@ rec {
             packageId = "num_enum";
           }
           {
+            name = "serde";
+            packageId = "serde";
+            optional = true;
+            features = [ "derive" ];
+          }
+          {
             name = "smol_str";
             packageId = "smol_str";
           }
@@ -5353,6 +5405,7 @@ rec {
           "serde" = [ "serde/derive" "smol_str/serde" ];
           "valuable" = [ "dep:valuable" ];
         };
+        resolvedDefaultFeatures = [ "serde" ];
       };
       "korio-data" = rec {
         crateName = "korio-data";
@@ -5370,9 +5423,114 @@ rec {
             name = "korio-core";
             packageId = "korio-core";
           }
+          {
+            name = "serde";
+            packageId = "serde";
+            optional = true;
+            features = [ "derive" ];
+          }
         ];
         features = {
           "serde" = [ "serde/derive" "korio-core/serde" ];
+        };
+        resolvedDefaultFeatures = [ "serde" ];
+      };
+      "korio-format" = rec {
+        crateName = "korio-format";
+        version = "0.1.0";
+        edition = "2024";
+        workspace_member = null;
+        src = pkgs.fetchgit {
+          url = "https://github.com/griff/korio.git";
+          rev = "28a8f0eefaf18d9f288e9b5d646a295d3dd8cc09";
+          sha256 = "0mp8yvhyry1sngv2igvk4bfqn2izb427a2dky42iafsfqn08lhsi";
+        };
+        libName = "korio_format";
+        dependencies = [
+          {
+            name = "futures-core";
+            packageId = "futures-core";
+          }
+          {
+            name = "futures-sink";
+            packageId = "futures-sink";
+          }
+          {
+            name = "pin-project-lite";
+            packageId = "pin-project-lite";
+          }
+          {
+            name = "serde";
+            packageId = "serde";
+            features = [ "derive" ];
+          }
+        ];
+
+      };
+      "korio-format-koriosj" = rec {
+        crateName = "korio-format-koriosj";
+        version = "0.1.0";
+        edition = "2024";
+        workspace_member = null;
+        src = pkgs.fetchgit {
+          url = "https://github.com/griff/korio.git";
+          rev = "28a8f0eefaf18d9f288e9b5d646a295d3dd8cc09";
+          sha256 = "0mp8yvhyry1sngv2igvk4bfqn2izb427a2dky42iafsfqn08lhsi";
+        };
+        libName = "korio_format_koriosj";
+        dependencies = [
+          {
+            name = "futures-channel";
+            packageId = "futures-channel";
+          }
+          {
+            name = "futures-util";
+            packageId = "futures-util";
+            features = [ "sink" ];
+          }
+          {
+            name = "korio-capture-data";
+            packageId = "korio-capture-data";
+          }
+          {
+            name = "korio-data";
+            packageId = "korio-data";
+            features = [ "serde" ];
+          }
+          {
+            name = "korio-format";
+            packageId = "korio-format";
+          }
+          {
+            name = "pin-project-lite";
+            packageId = "pin-project-lite";
+          }
+          {
+            name = "serde";
+            packageId = "serde";
+            features = [ "derive" ];
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+          {
+            name = "thiserror";
+            packageId = "thiserror 2.0.21";
+          }
+          {
+            name = "tokio";
+            packageId = "tokio";
+            usesDefaultFeatures = false;
+            features = [ "io-util" ];
+          }
+          {
+            name = "tokio-util";
+            packageId = "tokio-util";
+            features = [ "codec" ];
+          }
+        ];
+        features = {
         };
       };
       "korio-subscriber" = rec {
@@ -5808,6 +5966,96 @@ rec {
           "vendored" = [ "openssl/vendored" ];
         };
       };
+      "nix-build" = rec {
+        crateName = "nix-build";
+        version = "0.1.0";
+        edition = "2024";
+        crateBin = [
+          {
+            name = "nix-build";
+            path = "src/main.rs";
+            requiredFeatures = [ ];
+          }
+        ];
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./cli/nix-build; };
+        dependencies = [
+          {
+            name = "capnp";
+            packageId = "capnp";
+          }
+          {
+            name = "capnp-convert";
+            packageId = "capnp-convert";
+            features = [ "bytes" ];
+          }
+          {
+            name = "capnp-rpc";
+            packageId = "capnp-rpc";
+          }
+          {
+            name = "clap";
+            packageId = "clap";
+            features = [ "derive" ];
+          }
+          {
+            name = "clap-verbosity-flag";
+            packageId = "clap-verbosity-flag";
+            usesDefaultFeatures = false;
+            features = [ "tracing" ];
+          }
+          {
+            name = "clicolors-control";
+            packageId = "clicolors-control";
+          }
+          {
+            name = "korio-format-koriosj";
+            packageId = "korio-format-koriosj";
+          }
+          {
+            name = "korio-subscriber";
+            packageId = "korio-subscriber";
+          }
+          {
+            name = "nixrs";
+            packageId = "nixrs";
+          }
+          {
+            name = "nixrs-capnp";
+            packageId = "nixrs-capnp";
+          }
+          {
+            name = "snafu";
+            packageId = "snafu";
+          }
+          {
+            name = "taniwha-daemon-pool";
+            packageId = "taniwha-daemon-pool";
+            features = [ "daemon-client-process" ];
+          }
+          {
+            name = "taniwha-daemon-unlogged";
+            packageId = "taniwha-daemon-unlogged";
+            features = [ "daemon-client-process" ];
+          }
+          {
+            name = "tokio";
+            packageId = "tokio";
+          }
+          {
+            name = "tracing";
+            packageId = "tracing";
+          }
+          {
+            name = "tracing-indicatif";
+            packageId = "tracing-indicatif";
+          }
+          {
+            name = "tracing-subscriber";
+            packageId = "tracing-subscriber";
+          }
+        ];
+
+      };
       "nix-docker-build" = rec {
         crateName = "nix-docker-build";
         version = "0.1.0";
@@ -5858,7 +6106,7 @@ rec {
           }
           {
             name = "thiserror";
-            packageId = "thiserror";
+            packageId = "thiserror 1.0.69";
           }
           {
             name = "tokio";
@@ -5988,7 +6236,7 @@ rec {
           }
           {
             name = "thiserror";
-            packageId = "thiserror";
+            packageId = "thiserror 1.0.69";
           }
           {
             name = "tokio";
@@ -6549,7 +6797,7 @@ rec {
           }
           {
             name = "thiserror";
-            packageId = "thiserror";
+            packageId = "thiserror 1.0.69";
           }
           {
             name = "tokio";
@@ -7983,7 +8231,7 @@ rec {
           }
           {
             name = "thiserror";
-            packageId = "thiserror";
+            packageId = "thiserror 1.0.69";
           }
         ];
         features = {
@@ -10012,7 +10260,72 @@ rec {
           "serde" = [ "dep:serde_core" ];
           "std" = [ "serde_core?/std" "borsh?/std" ];
         };
-        resolvedDefaultFeatures = [ "default" "std" ];
+        resolvedDefaultFeatures = [ "default" "serde" "std" ];
+      };
+      "snafu" = rec {
+        crateName = "snafu";
+        version = "0.8.9";
+        edition = "2018";
+        sha256 = "18p1y5qxwjn5j902wqsdr75n17b29lxpdipa0p7a3wybxbsb713f";
+        authors = [
+          "Jake Goulding <jake.goulding@gmail.com>"
+        ];
+        dependencies = [
+          {
+            name = "snafu-derive";
+            packageId = "snafu-derive";
+          }
+        ];
+        features = {
+          "backtrace" = [ "dep:backtrace" ];
+          "backtraces-impl-backtrace-crate" = [ "backtrace" ];
+          "default" = [ "std" "rust_1_65" ];
+          "futures" = [ "futures-core-crate" "pin-project" ];
+          "futures-core-crate" = [ "dep:futures-core-crate" ];
+          "futures-crate" = [ "dep:futures-crate" ];
+          "internal-dev-dependencies" = [ "futures-crate" ];
+          "pin-project" = [ "dep:pin-project" ];
+          "rust_1_61" = [ "snafu-derive/rust_1_61" ];
+          "rust_1_65" = [ "rust_1_61" ];
+          "rust_1_81" = [ "rust_1_65" ];
+          "std" = [ "alloc" ];
+          "unstable-provider-api" = [ "snafu-derive/unstable-provider-api" ];
+        };
+        resolvedDefaultFeatures = [ "alloc" "default" "rust_1_61" "rust_1_65" "std" ];
+      };
+      "snafu-derive" = rec {
+        crateName = "snafu-derive";
+        version = "0.8.9";
+        edition = "2018";
+        sha256 = "0lg4s58jzx6w48ig4qp8jasrrs886pifqqd58k5b2jzlvd3pgjf1";
+        procMacro = true;
+        libName = "snafu_derive";
+        authors = [
+          "Jake Goulding <jake.goulding@gmail.com>"
+        ];
+        dependencies = [
+          {
+            name = "heck";
+            packageId = "heck";
+            usesDefaultFeatures = false;
+          }
+          {
+            name = "proc-macro2";
+            packageId = "proc-macro2";
+          }
+          {
+            name = "quote";
+            packageId = "quote";
+          }
+          {
+            name = "syn";
+            packageId = "syn 2.0.104";
+            features = [ "full" ];
+          }
+        ];
+        features = {
+        };
+        resolvedDefaultFeatures = [ "rust_1_61" ];
       };
       "socket2 0.5.10" = rec {
         crateName = "socket2";
@@ -10755,7 +11068,7 @@ rec {
         ];
 
       };
-      "thiserror" = rec {
+      "thiserror 1.0.69" = rec {
         crateName = "thiserror";
         version = "1.0.69";
         edition = "2021";
@@ -10766,12 +11079,31 @@ rec {
         dependencies = [
           {
             name = "thiserror-impl";
-            packageId = "thiserror-impl";
+            packageId = "thiserror-impl 1.0.69";
           }
         ];
 
       };
-      "thiserror-impl" = rec {
+      "thiserror 2.0.21" = rec {
+        crateName = "thiserror";
+        version = "2.0.21";
+        edition = "2021";
+        sha256 = "17hq1lh5dyr3bkc7zzjrbrp4qgkvhc48kgq1n5fdxkindaw2rr89";
+        authors = [
+          "David Tolnay <dtolnay@gmail.com>"
+        ];
+        dependencies = [
+          {
+            name = "thiserror-impl";
+            packageId = "thiserror-impl 2.0.21";
+          }
+        ];
+        features = {
+          "default" = [ "std" ];
+        };
+        resolvedDefaultFeatures = [ "default" "std" ];
+      };
+      "thiserror-impl 1.0.69" = rec {
         crateName = "thiserror-impl";
         version = "1.0.69";
         edition = "2021";
@@ -10793,6 +11125,32 @@ rec {
           {
             name = "syn";
             packageId = "syn 2.0.104";
+          }
+        ];
+
+      };
+      "thiserror-impl 2.0.21" = rec {
+        crateName = "thiserror-impl";
+        version = "2.0.21";
+        edition = "2021";
+        sha256 = "0945n8agp7kg6n6b35yyjb4g5xv2q22vrw15h6jj1nw76a99flgy";
+        procMacro = true;
+        libName = "thiserror_impl";
+        authors = [
+          "David Tolnay <dtolnay@gmail.com>"
+        ];
+        dependencies = [
+          {
+            name = "proc-macro2";
+            packageId = "proc-macro2";
+          }
+          {
+            name = "quote";
+            packageId = "quote";
+          }
+          {
+            name = "syn";
+            packageId = "syn 3.0.10";
           }
         ];
 
@@ -10866,7 +11224,7 @@ rec {
           }
           {
             name = "thiserror";
-            packageId = "thiserror";
+            packageId = "thiserror 1.0.69";
           }
           {
             name = "thrussh-keys";
@@ -10986,7 +11344,7 @@ rec {
           }
           {
             name = "thiserror";
-            packageId = "thiserror";
+            packageId = "thiserror 1.0.69";
           }
           {
             name = "thrussh-libsodium";
@@ -12044,7 +12402,7 @@ rec {
           }
           {
             name = "thiserror";
-            packageId = "thiserror";
+            packageId = "thiserror 1.0.69";
           }
           {
             name = "time";
@@ -13486,7 +13844,7 @@ rec {
         features = {
           "debug" = [ "impl-debug" ];
         };
-        resolvedDefaultFeatures = [ "basetsd" "consoleapi" "knownfolders" "memoryapi" "minwinbase" "minwindef" "objbase" "processenv" "shlobj" "winbase" "winerror" ];
+        resolvedDefaultFeatures = [ "basetsd" "consoleapi" "handleapi" "knownfolders" "memoryapi" "minwinbase" "minwindef" "objbase" "processenv" "shlobj" "winbase" "winerror" ];
       };
       "winapi-i686-pc-windows-gnu" = rec {
         crateName = "winapi-i686-pc-windows-gnu";

@@ -6,6 +6,8 @@
   "git+https://github.com/griff/korio.git#korio-capture@0.1.0": "0mp8yvhyry1sngv2igvk4bfqn2izb427a2dky42iafsfqn08lhsi",
   "git+https://github.com/griff/korio.git#korio-core@0.1.0": "0mp8yvhyry1sngv2igvk4bfqn2izb427a2dky42iafsfqn08lhsi",
   "git+https://github.com/griff/korio.git#korio-data@0.1.0": "0mp8yvhyry1sngv2igvk4bfqn2izb427a2dky42iafsfqn08lhsi",
+  "git+https://github.com/griff/korio.git#korio-format-koriosj@0.1.0": "0mp8yvhyry1sngv2igvk4bfqn2izb427a2dky42iafsfqn08lhsi",
+  "git+https://github.com/griff/korio.git#korio-format@0.1.0": "0mp8yvhyry1sngv2igvk4bfqn2izb427a2dky42iafsfqn08lhsi",
   "git+https://github.com/griff/korio.git#korio-subscriber@0.1.0": "0mp8yvhyry1sngv2igvk4bfqn2izb427a2dky42iafsfqn08lhsi",
   "git+https://github.com/griff/korio.git#korio@0.1.0": "0mp8yvhyry1sngv2igvk4bfqn2izb427a2dky42iafsfqn08lhsi"
 }

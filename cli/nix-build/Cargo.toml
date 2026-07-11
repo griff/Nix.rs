@@ -1,0 +1,28 @@
+[package]
+name = "nix-build"
+edition = "2024"
+version.workspace = true
+
+[dependencies]
+capnp.workspace = true
+capnp-convert.workspace = true
+capnp-rpc.workspace = true
+clap.workspace = true
+clap-verbosity-flag.workspace = true
+clicolors-control.workspace = true
+korio-subscriber.workspace = true
+korio-format-koriosj.workspace = true
+nixrs.workspace = true
+nixrs-capnp.workspace = true
+snafu.workspace = true
+taniwha-daemon-pool = { workspace = true, features = ["daemon-client-process"] }
+taniwha-daemon-unlogged = { workspace = true, features = [
+    "daemon-client-process",
+] }
+tokio.workspace = true
+tracing.workspace = true
+tracing-indicatif.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

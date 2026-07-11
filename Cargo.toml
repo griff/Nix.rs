@@ -7,6 +7,7 @@ members = [
     "nixrs-derive-tests",
     "nixrs-legacy",
     "nixrs-ssh-store",
+    "cli/nix-build",
     "examples/nixrs-nix-store",
     "examples/nix-docker-build",
     "daemon-it/suite",
@@ -56,6 +57,7 @@ clap = { version = "^4.5.41", features = ["derive"] }
 clap-verbosity-flag = { version = "3.0.4", default-features = false, features = [
     "tracing",
 ] }
+clicolors-control = "1"
 compress-tools = "0.14.3"
 criterion = { version = "0.5", features = ["html_reports"] }
 data-encoding = "2.6.0"
@@ -72,10 +74,12 @@ http = "1.4.0"
 #korio.path = "../korio/korio"
 #korio-capnp.path = "../korio/korio-capnp"
 #korio-capture.path = "../korio/korio-capture"
+#korio-format-koriosj.path = "../korio/korio-format-koriosj"
 #korio-subscriber.path = "../korio/korio-subscriber"
 korio.git = "https://github.com/griff/korio.git"
 korio-capnp.git = "https://github.com/griff/korio.git"
 korio-capture.git = "https://github.com/griff/korio.git"
+korio-format-koriosj.git = "https://github.com/griff/korio.git"
 korio-subscriber.git = "https://github.com/griff/korio.git"
 lazy_static = "1.4.0"
 libc = "0.2.155"
@@ -96,6 +100,7 @@ rstest_reuse = "0.7.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 serde_with = "3.12.0"
+snafu = "0.8.9"
 smallvec = { version = "1.13.2", features = ["const_generics"] }
 smol_str = "0.3.6"
 syn = "2.0.98"

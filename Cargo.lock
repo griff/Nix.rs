@@ -540,6 +540,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b94f61472cee1439c0b966b47e3aca9ae07e45d070759512cd390ea2bebc6675"
 
 [[package]]
+name = "clicolors-control"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "90082ee5dcdd64dc4e9e0d37fbf3ee325419e39c0092191e0393df65518f741e"
+dependencies = [
+ "atty",
+ "lazy_static",
+ "libc",
+ "winapi",
+]
+
+[[package]]
 name = "colorchoice"
 version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1677,6 +1689,7 @@ source = "git+https://github.com/griff/korio.git#28a8f0eefaf18d9f288e9b5d646a295
 dependencies = [
  "auto_impl",
  "num_enum",
+ "serde",
  "smol_str",
 ]
 
@@ -1686,6 +1699,36 @@ version = "0.1.0"
 source = "git+https://github.com/griff/korio.git#28a8f0eefaf18d9f288e9b5d646a295d3dd8cc09"
 dependencies = [
  "korio-core",
+ "serde",
+]
+
+[[package]]
+name = "korio-format"
+version = "0.1.0"
+source = "git+https://github.com/griff/korio.git#28a8f0eefaf18d9f288e9b5d646a295d3dd8cc09"
+dependencies = [
+ "futures-core",
+ "futures-sink",
+ "pin-project-lite",
+ "serde",
+]
+
+[[package]]
+name = "korio-format-koriosj"
+version = "0.1.0"
+source = "git+https://github.com/griff/korio.git#28a8f0eefaf18d9f288e9b5d646a295d3dd8cc09"
+dependencies = [
+ "futures-channel",
+ "futures-util",
+ "korio-capture-data",
+ "korio-data",
+ "korio-format",
+ "pin-project-lite",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
 ]
 
 [[package]]
@@ -1833,6 +1876,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "nix-build"
+version = "0.1.0"
+dependencies = [
+ "capnp",
+ "capnp-convert",
+ "capnp-rpc",
+ "clap",
+ "clap-verbosity-flag",
+ "clicolors-control",
+ "korio-format-koriosj",
+ "korio-subscriber",
+ "nixrs",
+ "nixrs-capnp",
+ "snafu",
+ "taniwha-daemon-pool",
+ "taniwha-daemon-unlogged",
+ "tokio",
+ "tracing",
+ "tracing-indicatif",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "nix-docker-build"
 version = "0.1.0"
 dependencies = [
@@ -1844,7 +1910,7 @@ dependencies = [
  "futures",
  "nixrs-legacy",
  "simplelog",
- "thiserror",
+ "thiserror 1.0.69",
  "tokio",
 ]
 
@@ -1882,7 +1948,7 @@ dependencies = [
  "tempfile",
  "test-log",
  "test-strategy",
- "thiserror",
+ "thiserror 1.0.69",
  "tokio",
  "tokio-test",
  "tokio-util",
@@ -2007,7 +2073,7 @@ dependencies = [
  "serde_json",
  "smallvec",
  "tempfile",
- "thiserror",
+ "thiserror 1.0.69",
  "tokio",
  "tokio-util",
  "tracing",
@@ -2494,7 +2560,7 @@ checksum = "ba009ff324d1fc1b900bd1fdb31564febe58a8ccc8a6fdbb93b543d33b13ca43"
 dependencies = [
  "getrandom 0.2.16",
  "libredox",
- "thiserror",
+ "thiserror 1.0.69",
 ]
 
 [[package]]
@@ -3033,6 +3099,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "snafu"
+version = "0.8.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6e84b3f4eacbf3a1ce05eac6763b4d629d60cbc94d632e4092c54ade71f1e1a2"
+dependencies = [
+ "snafu-derive",
+]
+
+[[package]]
+name = "snafu-derive"
+version = "0.8.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c1c97747dbf44bb1ca44a561ece23508e99cb592e862f22222dcf42f51d1e451"
+dependencies = [
+ "heck",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.104",
+]
+
+[[package]]
 name = "socket2"
 version = "0.5.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3295,7 +3382,16 @@ version = "1.0.69"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6aaf5339b578ea85b50e080feb250a3e8ae8cfcdff9a461c9ec2904bc923f52"
 dependencies = [
- "thiserror-impl",
+ "thiserror-impl 1.0.69",
+]
+
+[[package]]
+name = "thiserror"
+version = "2.0.21"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e"
+dependencies = [
+ "thiserror-impl 2.0.21",
 ]
 
 [[package]]
@@ -3307,6 +3403,17 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.104",
+]
+
+[[package]]
+name = "thiserror-impl"
+version = "2.0.21"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -3334,7 +3441,7 @@ dependencies = [
  "log",
  "rand 0.8.5",
  "sha2 0.9.9",
- "thiserror",
+ "thiserror 1.0.69",
  "thrussh-keys",
  "thrussh-libsodium 0.3.0",
  "tokio",
@@ -3365,7 +3472,7 @@ dependencies = [
  "serde",
  "serde_derive",
  "sha2 0.9.9",
- "thiserror",
+ "thiserror 1.0.69",
  "thrussh-libsodium 0.2.3",
  "tokio",
  "tokio-stream",
@@ -3644,7 +3751,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3566e8ce28cc0a3fe42519fc80e6b4c943cc4c8cef275620eb8dac2d3d4e06cf"
 dependencies = [
  "crossbeam-channel",
- "thiserror",
+ "thiserror 1.0.69",
  "time",
  "tracing-subscriber",
 ]
