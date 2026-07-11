@@ -22,7 +22,6 @@ cfg_daemon! {
     mod lazy;
     mod local;
     mod logger;
-    mod mutex;
     pub mod server;
     mod types;
     #[cfg(feature = "internal")]
@@ -34,7 +33,6 @@ cfg_daemon! {
     pub use fail_store::FailStore;
     pub use lazy::{ready_connection, ready_local_connection, ReadyConnection, LazyDaemonConnection, LocalLazyDaemonConnection};
     pub use local::{LocalDaemonStore, LocalHandshakeDaemonStore};
-    pub use mutex::{MutexHandshakeStore, MutexStore};
     pub use logger::{AndThenLog, DriveResult, EmptyLogs, FutureResultExt, FutureResult, LogSender, MapErrResult, MapOkResult, ResultLog, ResultLogExt, WithLogs, make_result};
     pub use types::{
         AddToStoreItem, BuildMode, BuildResult, BuildStatus, ClientOptions, CollectGarbageResponse,
