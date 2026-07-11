@@ -22,3 +22,6 @@ tracing = { workspace = true }
 [dependencies.tokio]
 workspace = true
 features = ["fs", "io-util", "macros", "process", "rt-multi-thread", "time"]
+
+[lints]
+workspace = true

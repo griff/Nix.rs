@@ -30,3 +30,6 @@ rstest = { workspace = true }
 serial_test = "^3.2.0"
 tempfile = { workspace = true }
 tokio-test = { workspace = true }
+
+[lints]
+workspace = true

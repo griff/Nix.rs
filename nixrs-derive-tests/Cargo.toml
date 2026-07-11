@@ -32,3 +32,6 @@ path = "../nixrs-derive"
 [dev-dependencies.tokio]
 workspace = true
 features = ["io-util", "macros"]
+
+[lints]
+workspace = true

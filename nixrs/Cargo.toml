@@ -87,3 +87,6 @@ features = ["fs", "io-util", "macros", "process", "rt-multi-thread"]
 [package.metadata.docs.rs]
 all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
+
+[lints]
+workspace = true

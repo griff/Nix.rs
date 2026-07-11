@@ -16,3 +16,6 @@ hex-literal.workspace = true
 test-log.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "rt"]}
 tokio-test.workspace = true
+
+[lints]
+workspace = true
