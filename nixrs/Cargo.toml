@@ -10,7 +10,12 @@ edition = "2024"
 license = "EUPL-1.2 OR MIT"
 
 [features]
-test = ["proptest", "dep:proptest-derive", "dep:test-strategy", "dep:pretty_assertions"]
+test = [
+    "proptest",
+    "dep:proptest-derive",
+    "dep:test-strategy",
+    "dep:pretty_assertions",
+]
 archive = ["dep:taniwha-io", "dep:walkdir"]
 daemon = ["archive", "daemon-serde", "dep:nixrs-derive", "dep:libc", "tokio/rt"]
 daemon-serde = ["dep:taniwha-io"]
@@ -28,33 +33,33 @@ xp-impure-derivations = []
 default = []
 
 [dependencies]
-taniwha-io = { path = "../taniwha-io", optional = true }
-async-stream = { workspace = true }
+taniwha-io = { workspace = true, optional = true }
+async-stream.workspace = true
 bstr.workspace = true
 bytes = { workspace = true, features = ["serde"] }
-data-encoding = { workspace = true }
-derive_more = { workspace = true }
-futures = { workspace = true }
-libc = { workspace = true, optional = true }
+data-encoding.workspace = true
+derive_more.workspace = true
+futures.workspace = true
 http.workspace = true
+libc = { workspace = true, optional = true }
 md5 = { workspace = true, optional = true }
-num_enum = { workspace = true }
-parking_lot = { version = "^0.12.3", features = ["arc_lock"] }
-pin-project-lite = { workspace = true }
+num_enum.workspace = true
+parking_lot = { workspace = true, features = ["arc_lock"] }
+pin-project-lite.workspace = true
 pretty_assertions = { workspace = true, optional = true }
 proptest = { workspace = true, optional = true }
 proptest-derive = { workspace = true, optional = true }
-ring = { workspace = true }
+ring.workspace = true
 smallvec.workspace = true
 serde = { workspace = true, features = ["derive"] }
-serde_json = { workspace = true }
-serde_with = { workspace = true }
+serde_json.workspace = true
+serde_with.workspace = true
 smol_str.workspace = true
-test-strategy = {version = "0.4.1", optional = true }
-thiserror = { workspace = true }
+test-strategy = { workspace = true, optional = true }
+thiserror.workspace = true
 tokio-util = { workspace = true, features = ["io-util"] }
-tracing = { workspace = true }
-tracing-futures = { workspace = true }
+tracing.workspace = true
+tracing-futures.workspace = true
 walkdir = { workspace = true, optional = true }
 
 [dependencies.tokio]
@@ -62,23 +67,22 @@ workspace = true
 features = ["fs", "io-util", "macros", "net"]
 
 [dependencies.nixrs-derive]
-version = "0.1"
-path = "../nixrs-derive"
+workspace = true
 optional = true
 
 [dev-dependencies]
 # criterion = { workspace = true, features = ["html_reports"] }
-hex-literal = { workspace = true }
-once_cell = { workspace = true }
+hex-literal.workspace = true
+once_cell.workspace = true
 pretty_assertions.workspace = true
-proptest = { workspace = true }
-proptest-derive = { workspace = true }
-rstest = { workspace = true }
+proptest.workspace = true
+proptest-derive.workspace = true
+rstest.workspace = true
 rstest_reuse.workspace = true
-tempfile = { workspace = true }
+tempfile.workspace = true
 test-log = { workspace = true, features = ["trace"] }
-test-strategy = { workspace = true }
-tokio-test = { workspace = true }
+test-strategy.workspace = true
+tokio-test.workspace = true
 
 [dev-dependencies.tokio]
 workspace = true

@@ -30,12 +30,12 @@ bytes.workspace = true
 bstr.workspace = true
 clap.workspace = true
 capnp.workspace = true
-capnp-convert.path = "../capnp-convert"
+capnp-convert.workspace = true
 capnp-rpc.workspace = true
+capnp-rpc-tokio.workspace = true
 futures.workspace = true
 serde = { workspace = true, features = ["derive"] }
-nixrs = { path = "../nixrs", features = [ "daemon" ] }
-capnp-rpc-tokio.path = "../capnp-rpc-tokio"
+nixrs = { workspace = true, features = ["daemon"] }
 pin-project-lite.workspace = true
 tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
