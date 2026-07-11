@@ -4,7 +4,7 @@ use std::pin::pin;
 
 use bytes::Bytes;
 use capnp::capability::{FromClientHook, Rc};
-use capnp_convert::{BuildFrom as _, ReadInto as _};
+use capnp_convert::{ReadInto as _, SetFrom as _};
 use capnp_rpc::new_client;
 use capnp_rpc_tokio::stream::{ByteStreamWrap, ByteStreamWriter, from_cap_error};
 use futures::channel::mpsc;
@@ -87,7 +87,7 @@ impl LocalDaemonStore for CapnpStore {
     ) -> impl ResultLog<Output = DaemonResult<()>> + 'a {
         (async move {
             let mut req = self.store.set_options_request();
-            req.get().init_options().build_from(options)?;
+            req.get().init_options().set_from(options)?;
             req.send().promise.await.map(|_| ())
         })
         .map_err(DaemonError::custom)
@@ -100,7 +100,7 @@ impl LocalDaemonStore for CapnpStore {
     ) -> impl ResultLog<Output = DaemonResult<bool>> + 'a {
         (async move {
             let mut req = self.store.is_valid_path_request();
-            req.get().init_path().build_from(path)?;
+            req.get().init_path().set_from(path)?;
             let resp = req.send().promise.await?;
             resp.get().map(|r| r.get_valid())
         })
@@ -117,7 +117,7 @@ impl LocalDaemonStore for CapnpStore {
             let mut req = self.store.query_valid_paths_request();
             let mut params = req.get();
             let mut c_paths = params.reborrow().init_paths(paths.len() as u32);
-            c_paths.build_from(paths)?;
+            c_paths.set_from(paths)?;
             params.set_substitute(substitute);
             let resp = req.send().promise.await?;
             let r = resp.get()?;
@@ -133,7 +133,7 @@ impl LocalDaemonStore for CapnpStore {
     ) -> impl ResultLog<Output = DaemonResult<Option<UnkeyedValidPathInfo>>> + 'a {
         (async move {
             let mut req = self.store.query_path_info_request();
-            req.get().init_path().build_from(path)?;
+            req.get().init_path().set_from(path)?;
 
             let resp = req.send().promise.await?;
             let r = resp.get()?;
@@ -158,7 +158,7 @@ impl LocalDaemonStore for CapnpStore {
 
             let mut req = self.store.nar_from_path_request();
             let mut params = req.get();
-            params.reborrow().init_path().build_from(path)?;
+            params.reborrow().init_path().set_from(path)?;
             params.set_stream(new_client(bs_write));
 
             let driver = req.send().promise.map_ok(|_| ()).map_err(from_cap_error);
@@ -178,7 +178,7 @@ impl LocalDaemonStore for CapnpStore {
             let mut req = self.store.build_paths_request();
             let mut params = req.get();
             let mut c_paths = params.reborrow().init_drvs(drvs.len() as u32);
-            c_paths.build_from(&drvs)?;
+            c_paths.set_from(&drvs)?;
             params.set_mode(mode.into());
             let resp = req.send().promise.await?;
             resp.get()?;
@@ -197,7 +197,7 @@ impl LocalDaemonStore for CapnpStore {
             let mut req = self.store.build_paths_with_results_request();
             let mut params = req.get();
             let mut c_paths = params.reborrow().init_drvs(drvs.len() as u32);
-            c_paths.build_from(&drvs)?;
+            c_paths.set_from(&drvs)?;
             params.set_mode(mode.into());
             let resp = req.send().promise.await?;
             resp.get()?.get_results()?.read_into()
@@ -214,10 +214,10 @@ impl LocalDaemonStore for CapnpStore {
         (async move {
             let mut req = self.store.build_derivation_request();
             let mut params = req.get();
-            params.reborrow().init_drv().build_from(drv)?;
+            params.reborrow().init_drv().set_from(drv)?;
             /*
             let mut drv_b = params.reborrow().init_drv();
-            drv_b.build_from(drv)?;
+            drv_b.set_from(drv)?;
             */
             params.set_mode(mode.into());
             let resp = req.send().promise.await?;
@@ -235,7 +235,7 @@ impl LocalDaemonStore for CapnpStore {
             let mut req = self.store.query_missing_request();
             let mut params = req.get();
             let mut paths_b = params.reborrow().init_paths(paths.len() as u32);
-            paths_b.build_from(&paths)?;
+            paths_b.set_from(&paths)?;
             let resp = req.send().promise.await?;
             resp.get()?.get_missing()?.read_into()
         })
@@ -258,7 +258,7 @@ impl LocalDaemonStore for CapnpStore {
         (async move {
             let mut req = self.store.add_to_store_nar_request();
             let mut params = req.get();
-            params.reborrow().init_info().build_from(info)?;
+            params.reborrow().init_info().set_from(info)?;
             params.set_repair(repair);
             params.set_dont_check_sigs(dont_check_sigs);
             let res = req.send();
@@ -302,7 +302,7 @@ impl LocalDaemonStore for CapnpStore {
                 let params = add_req.get();
                 params
                     .init_info()
-                    .build_from(&item.info)
+                    .set_from(&item.info)
                     .map_err(DaemonError::custom)?;
                 let res = add_req.send();
                 let stream = res.pipeline.get_stream();
@@ -359,7 +359,7 @@ impl LocalDaemonStore for CapnpStore {
     ) -> impl ResultLog<Output = DaemonResult<()>> + 'a {
         (async move {
             let mut req = self.store.add_temp_root_request();
-            req.get().init_path().build_from(path)?;
+            req.get().init_path().set_from(path)?;
             req.send().promise.await?;
             Ok(()) as capnp::Result<_>
         })
@@ -390,7 +390,7 @@ impl LocalDaemonStore for CapnpStore {
         (async move {
             let mut req = self.store.add_perm_root_request();
             let mut params = req.get();
-            params.reborrow().init_path().build_from(path)?;
+            params.reborrow().init_path().set_from(path)?;
             params.set_gc_root(gc_root);
             let resp = req.send().promise.await?;
             let ret_path = Bytes::copy_from_slice(resp.get()?.get_path()?);

@@ -1,5 +1,5 @@
 use capnp::Error;
-use capnp_convert::{BuildFrom as _, ReadFrom, ReadInto as _, SetInto};
+use capnp_convert::{ReadFrom, ReadInto as _, SetFrom as _, SetInto};
 use nixrs::derived_path::{DerivedPath, OutputSpec, SingleDerivedPath};
 
 use crate::capnp::nix_daemon_capnp;
@@ -17,7 +17,7 @@ impl<'b> SetInto<nix_daemon_capnp::output_spec::Builder<'b>> for OutputSpec {
                 builder
                     .reborrow()
                     .init_named(names.len() as u32)
-                    .build_from(names)?;
+                    .set_from(names)?;
             }
         }
         Ok(())
@@ -42,14 +42,14 @@ impl<'b> SetInto<nix_daemon_capnp::single_derived_path::Builder<'b>> for SingleD
     ) -> capnp::Result<()> {
         match self {
             SingleDerivedPath::Opaque(store_path) => {
-                builder.reborrow().init_opaque().build_from(store_path)?;
+                builder.reborrow().init_opaque().set_from(store_path)?;
             }
             SingleDerivedPath::Built { drv_path, output } => {
                 let mut built = builder.reborrow().init_built();
                 built
                     .reborrow()
                     .init_drv_path()
-                    .build_from(drv_path.as_ref())?;
+                    .set_from(drv_path.as_ref())?;
                 built.set_output(output);
             }
         }
@@ -80,12 +80,12 @@ impl<'b> SetInto<nix_daemon_capnp::derived_path::Builder<'b>> for DerivedPath {
     ) -> capnp::Result<()> {
         match self {
             DerivedPath::Opaque(store_path) => {
-                builder.reborrow().init_opaque().build_from(store_path)?;
+                builder.reborrow().init_opaque().set_from(store_path)?;
             }
             DerivedPath::Built { drv_path, outputs } => {
                 let mut built = builder.reborrow().init_built();
-                built.reborrow().init_drv_path().build_from(drv_path)?;
-                built.init_outputs().build_from(outputs)?;
+                built.reborrow().init_drv_path().set_from(drv_path)?;
+                built.init_outputs().set_from(outputs)?;
             }
         }
         Ok(())

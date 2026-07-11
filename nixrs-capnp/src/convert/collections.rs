@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use capnp::Error;
 use capnp::traits::Owned;
-use capnp_convert::{BuildFrom as _, ReadFrom, ReadInto as _, SetInto};
+use capnp_convert::{ReadFrom, ReadInto as _, SetFrom as _, SetInto};
 
 use crate::capnp::nix_types_capnp;
 
@@ -20,11 +20,11 @@ where
         builder
             .reborrow()
             .initn_key(self.0.len())
-            .build_from(self.0)?;
+            .set_from(self.0)?;
         builder
             .reborrow()
             .initn_value(self.0.len())
-            .build_from(self.1)?;
+            .set_from(self.1)?;
         Ok(())
     }
 }
@@ -57,7 +57,7 @@ where
         builder
             .reborrow()
             .init_entries(self.len() as u32)
-            .build_from(&self)
+            .set_from(&self)
     }
 }
 

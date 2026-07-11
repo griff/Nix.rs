@@ -1,5 +1,5 @@
 use capnp::Error;
-use capnp_convert::{BuildFrom as _, ReadFrom, ReadInto as _, SetInto};
+use capnp_convert::{ReadFrom, ReadInto as _, SetFrom as _, SetInto};
 use nixrs::{
     ByteString,
     log::{
@@ -121,13 +121,13 @@ impl<'b> SetInto<nix_daemon_capnp::log_message::Builder<'b>> for LogMessage {
     ) -> capnp::Result<()> {
         match self {
             LogMessage::Message(msg) => {
-                builder.reborrow().init_message().build_from(msg)?;
+                builder.reborrow().init_message().set_from(msg)?;
             }
             LogMessage::StartActivity(activity) => {
                 builder
                     .reborrow()
                     .init_start_activity()
-                    .build_from(activity)?;
+                    .set_from(activity)?;
             }
             LogMessage::StopActivity(act) => {
                 builder
@@ -136,7 +136,7 @@ impl<'b> SetInto<nix_daemon_capnp::log_message::Builder<'b>> for LogMessage {
                     .set_id(act.id.into());
             }
             LogMessage::Result(result) => {
-                builder.reborrow().init_result().build_from(result)?;
+                builder.reborrow().init_result().set_from(result)?;
             }
         }
         Ok(())
@@ -200,7 +200,7 @@ impl<'b> SetInto<nix_daemon_capnp::log_message::start_activity::Builder<'b>> for
         builder
             .reborrow()
             .init_fields(self.fields.len() as u32)
-            .build_from(&self.fields)?;
+            .set_from(&self.fields)?;
         Ok(())
     }
 }
@@ -237,7 +237,7 @@ impl<'b> SetInto<nix_daemon_capnp::log_message::result::Builder<'b>> for Activit
         builder
             .reborrow()
             .init_fields(self.fields.len() as u32)
-            .build_from(&self.fields)?;
+            .set_from(&self.fields)?;
         Ok(())
     }
 }

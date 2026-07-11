@@ -1,7 +1,7 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use byteorder::{ByteOrder as _, NetworkEndian};
-use capnp_convert::{BuildFrom as _, ReadFrom, ReadInto as _, SetInto};
+use capnp_convert::{ReadFrom, ReadInto as _, SetFrom as _, SetInto};
 
 use crate::capnp::ip_capnp::ip_address;
 
@@ -11,7 +11,7 @@ impl<'b> SetInto<ip_address::Builder<'b>> for IpAddr {
             IpAddr::V4(ipv4_addr) => ipv4_addr.to_ipv6_mapped(),
             IpAddr::V6(ipv6_addr) => ipv6_addr,
         };
-        builder.build_from(&ipv6)
+        builder.set_from(&ipv6)
     }
 }
 
@@ -28,7 +28,7 @@ impl<'r> ReadFrom<ip_address::Reader<'r>> for IpAddr {
 
 impl<'b> SetInto<ip_address::Builder<'b>> for Ipv4Addr {
     fn set_into(&self, builder: &mut ip_address::Builder<'b>) -> capnp::Result<()> {
-        builder.build_from(&self.to_ipv6_mapped())
+        builder.set_from(&self.to_ipv6_mapped())
     }
 }
 

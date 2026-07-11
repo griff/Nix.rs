@@ -43,26 +43,6 @@ rec {
   # You can override the features with
   # workspaceMembers."${crateName}".build.override { features = [ "default" "feature1" ... ]; }.
   workspaceMembers = {
-    "capnp-convert" = rec {
-      packageId = "capnp-convert";
-      build = internal.buildRustCrateWithFeatures {
-        packageId = "capnp-convert";
-      };
-
-      # Debug support which might change between releases.
-      # File a bug if you depend on any for non-debug work!
-      debug = internal.debugCrate { inherit packageId; };
-    };
-    "capnp-rpc-tokio" = rec {
-      packageId = "capnp-rpc-tokio";
-      build = internal.buildRustCrateWithFeatures {
-        packageId = "capnp-rpc-tokio";
-      };
-
-      # Debug support which might change between releases.
-      # File a bug if you depend on any for non-debug work!
-      debug = internal.debugCrate { inherit packageId; };
-    };
     "daemon-it-capnp" = rec {
       packageId = "daemon-it-capnp";
       build = internal.buildRustCrateWithFeatures {
@@ -1105,19 +1085,28 @@ rec {
         crateName = "capnp-convert";
         version = "0.1.0";
         edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./capnp-convert; };
+        workspace_member = null;
+        src = pkgs.fetchgit {
+          url = "https://github.com/griff/capnp-extras.git";
+          rev = "46a07364d8fac9eacfdcc96a5380a69a910f940b";
+          sha256 = "1awagj392r09h55h9dwbgz685cic8mwm0hnjhxpry964w2zdvyp1";
+        };
         libName = "capnp_convert";
         dependencies = [
           {
             name = "bytes";
             packageId = "bytes";
+            optional = true;
           }
           {
             name = "capnp";
             packageId = "capnp";
           }
         ];
-
+        features = {
+          "bytes" = [ "dep:bytes" ];
+        };
+        resolvedDefaultFeatures = [ "bytes" ];
       };
       "capnp-futures" = rec {
         crateName = "capnp-futures";
@@ -1186,7 +1175,12 @@ rec {
         crateName = "capnp-rpc-tokio";
         version = "0.1.0";
         edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./capnp-rpc-tokio; };
+        workspace_member = null;
+        src = pkgs.fetchgit {
+          url = "https://github.com/griff/capnp-extras.git";
+          rev = "46a07364d8fac9eacfdcc96a5380a69a910f940b";
+          sha256 = "1awagj392r09h55h9dwbgz685cic8mwm0hnjhxpry964w2zdvyp1";
+        };
         libName = "capnp_rpc_tokio";
         dependencies = [
           {
@@ -1233,7 +1227,6 @@ rec {
         features = {
           "process" = [ "tokio/process" ];
         };
-        resolvedDefaultFeatures = [ "process" ];
       };
       "capnpc" = rec {
         crateName = "capnpc";
@@ -5395,6 +5388,7 @@ rec {
           {
             name = "capnp-convert";
             packageId = "capnp-convert";
+            features = [ "bytes" ];
           }
           {
             name = "capnp-rpc";

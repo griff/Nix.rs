@@ -6,7 +6,7 @@ use std::task::{Context, Poll, ready};
 
 use capnp::Error;
 use capnp::capability::Rc;
-use capnp_convert::{BuildFrom as _, ReadInto as _};
+use capnp_convert::{ReadInto as _, SetFrom as _};
 use capnp_rpc::new_client;
 use capnp_rpc_tokio::stream::{ByteStreamWrap, ByteStreamWriter};
 use futures::channel::{mpsc, oneshot};
@@ -52,7 +52,7 @@ impl Logger {
             debug!("Sending log msg {msg:#?}");
             let mut req = self.client.write_request();
             let params = req.get();
-            params.init_event().build_from(&msg)?;
+            params.init_event().set_from(&msg)?;
             req.send().await?;
         }
         logs.await.map_err(from_error)
@@ -157,7 +157,7 @@ where
         result
             .get()
             .init_valid_set(valid.len() as u32)
-            .build_from(&valid)?;
+            .set_from(&valid)?;
         Ok(())
     }
 
@@ -173,7 +173,7 @@ where
             .process_logs(store.query_path_info(&path))
             .await?
         {
-            result.get().init_info().build_from(&info)?;
+            result.get().init_info().set_from(&info)?;
         }
         Ok(())
     }
@@ -227,7 +227,7 @@ where
         result
             .get()
             .init_results(results.len() as u32)
-            .build_from(&results)?;
+            .set_from(&results)?;
         Ok(())
     }
 
@@ -244,7 +244,7 @@ where
             .logger
             .process_logs(store.build_derivation(&drv, mode))
             .await?;
-        result.get().init_result().build_from(&build_result)?;
+        result.get().init_result().set_from(&build_result)?;
         Ok(())
     }
 
@@ -260,7 +260,7 @@ where
             .logger
             .process_logs(store.query_missing(&paths))
             .await?;
-        result.get().init_missing().build_from(&missing)?;
+        result.get().init_missing().set_from(&missing)?;
         Ok(())
     }
 
@@ -332,7 +332,7 @@ where
         result
             .get()
             .init_paths(paths.len() as u32)
-            .build_from(&paths)?;
+            .set_from(&paths)?;
         Ok(())
     }
 
@@ -350,7 +350,7 @@ where
             .process_logs(store.query_path_from_hash_part(&hash))
             .await?;
         if let Some(path) = res {
-            result.get().init_path().build_from(&path)?;
+            result.get().init_path().set_from(&path)?;
         }
         Ok(())
     }

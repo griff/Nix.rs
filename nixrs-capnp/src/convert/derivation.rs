@@ -1,5 +1,5 @@
 use capnp::Error;
-use capnp_convert::{BuildFrom as _, ReadFrom, ReadInto as _, SetInto};
+use capnp_convert::{ReadFrom, ReadInto as _, SetFrom as _, SetInto};
 use nixrs::derivation::{BasicDerivation, DerivationOutput};
 
 use crate::capnp::nix_daemon_capnp;
@@ -11,21 +11,21 @@ impl<'b> SetInto<nix_daemon_capnp::derivation_output::Builder<'b>> for Derivatio
     ) -> capnp::Result<()> {
         match self {
             DerivationOutput::InputAddressed(path) => {
-                builder.reborrow().init_input_addressed().build_from(path)?;
+                builder.reborrow().init_input_addressed().set_from(path)?;
             }
             DerivationOutput::CAFixed(ca) => {
-                builder.reborrow().init_ca_fixed().build_from(ca)?;
+                builder.reborrow().init_ca_fixed().set_from(ca)?;
             }
             DerivationOutput::Deferred => {
                 builder.set_deferred(());
             }
             #[cfg(feature = "xp-ca-derivations")]
             DerivationOutput::CAFloating(cama) => {
-                builder.reborrow().init_ca_floating().build_from(cama)?;
+                builder.reborrow().init_ca_floating().set_from(cama)?;
             }
             #[cfg(feature = "xp-impure-derivations")]
             DerivationOutput::Impure(cama) => {
-                builder.reborrow().init_impure().build_from(cama)?;
+                builder.reborrow().init_impure().set_from(cama)?;
             }
         }
         Ok(())
@@ -82,21 +82,18 @@ impl<'b> SetInto<nix_daemon_capnp::basic_derivation::Builder<'b>> for BasicDeriv
         builder
             .reborrow()
             .init_drv_path()
-            .build_from(&self.drv_path)?;
-        builder
-            .reborrow()
-            .init_outputs()
-            .build_from(&self.outputs)?;
+            .set_from(&self.drv_path)?;
+        builder.reborrow().init_outputs().set_from(&self.outputs)?;
         builder
             .reborrow()
             .init_input_srcs(self.input_srcs.len() as u32)
-            .build_from(&self.input_srcs)?;
+            .set_from(&self.input_srcs)?;
         builder.set_platform(self.platform.as_ref());
         builder.set_builder(self.builder.as_ref());
         builder
             .reborrow()
             .init_args(self.args.len() as u32)
-            .build_from(&self.args)?;
+            .set_from(&self.args)?;
         let mut entries = builder
             .reborrow()
             .init_env()

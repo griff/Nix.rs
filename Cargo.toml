@@ -1,8 +1,6 @@
 [workspace]
 resolver = "2"
 members = [
-    "capnp-convert",
-    "capnp-rpc-tokio",
     "nixrs",
     "nixrs-capnp",
     "nixrs-derive",
@@ -20,8 +18,6 @@ metadata.crane.name = "nixrs-workspace"
 
 [workspace.dependencies]
 # Workspace members
-capnp-convert.path = "./capnp-convert"
-capnp-rpc-tokio.path = "./capnp-rpc-tokio"
 nixrs.path = "./nixrs"
 nixrs-capnp.path = "./nixrs-capnp"
 nixrs-derive.path = "./nixrs-derive"
@@ -40,10 +36,14 @@ capnp = "0.27.2"
 #capnp = { git = "https://github.com/griff/capnproto-rust.git", branch = "feat/setter-input-everywhere" }
 capnpc = "0.27.0"
 #capnpc = { git = "https://github.com/griff/capnproto-rust.git", branch = "feat/setter-input-everywhere" }
+capnp-convert = { git = "https://github.com/griff/capnp-extras.git", features = [
+    "bytes",
+] }
 capnp-futures = "0.27.0"
 #capnp-futures = { git = "https://github.com/griff/capnproto-rust.git", branch = "feat/setter-input-everywhere" }
 capnp-rpc = "0.27.1"
 #capnp-rpc = { git = "https://github.com/griff/capnproto-rust.git", branch = "feat/setter-input-everywhere" }
+capnp-rpc-tokio.git = "https://github.com/griff/capnp-extras.git"
 clap = { version = "^4.5.41", features = ["derive"] }
 clap-verbosity-flag = { version = "3.0.4", default-features = false, features = [
     "tracing",

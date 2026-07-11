@@ -1,5 +1,5 @@
 use capnp::Error;
-use capnp_convert::{BuildFrom as _, ReadFrom, ReadInto as _, SetInto};
+use capnp_convert::{ReadFrom, ReadInto as _, SetFrom as _, SetInto};
 use nixrs::hash;
 use nixrs::store_path::{
     ContentAddress, ContentAddressMethodAlgorithm, FixedOutput, FixedOutputMethod,
@@ -86,7 +86,7 @@ impl<'b> SetInto<nix_types_capnp::fixed_output::Builder<'b>> for FixedOutput {
         builder: &mut nix_types_capnp::fixed_output::Builder<'b>,
     ) -> capnp::Result<()> {
         builder.set_method(self.method.into());
-        builder.reborrow().init_hash().build_from(&self.hash)?;
+        builder.reborrow().init_hash().set_from(&self.hash)?;
         Ok(())
     }
 }
@@ -109,7 +109,7 @@ impl<'b> SetInto<nix_types_capnp::content_address::Builder<'b>> for ContentAddre
                 builder.set_text(sha256.as_ref());
             }
             ContentAddress::Fixed(fo) => {
-                builder.reborrow().init_fixed().build_from(fo)?;
+                builder.reborrow().init_fixed().set_from(fo)?;
             }
         }
         Ok(())
@@ -170,7 +170,7 @@ impl<'b> SetInto<nix_daemon_capnp::content_address_method_algorithm::Builder<'b>
                 builder.set_text(());
             }
             ContentAddressMethodAlgorithm::Fixed(fo) => {
-                builder.reborrow().init_fixed().build_from(fo)?;
+                builder.reborrow().init_fixed().set_from(fo)?;
             }
         }
         Ok(())

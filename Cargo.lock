@@ -353,6 +353,7 @@ dependencies = [
 [[package]]
 name = "capnp-convert"
 version = "0.1.0"
+source = "git+https://github.com/griff/capnp-extras.git#46a07364d8fac9eacfdcc96a5380a69a910f940b"
 dependencies = [
  "bytes",
  "capnp",
@@ -383,6 +384,7 @@ dependencies = [
 [[package]]
 name = "capnp-rpc-tokio"
 version = "0.1.0"
+source = "git+https://github.com/griff/capnp-extras.git#46a07364d8fac9eacfdcc96a5380a69a910f940b"
 dependencies = [
  "capnp",
  "capnp-rpc",

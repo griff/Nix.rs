@@ -6,7 +6,7 @@ use bstr::ByteSlice as _;
 use camino::{Utf8Path, Utf8PathBuf};
 use capnp::capability::FromClientHook;
 use capnp::traits::{FromPointerBuilder, HasTypeId, SetterInput};
-use capnp_convert::{BuildFrom as _, ReadInto as _};
+use capnp_convert::{ReadInto as _, SetFrom as _};
 use capnp_rpc::new_client;
 use nixrs::profile::{Generation, Profile, ProfileRoots};
 use nixrs::store_path::{HasStoreDir, StoreDir};
@@ -137,7 +137,7 @@ where
         builder
             .reborrow()
             .init_store_path()
-            .build_from(&remote_store_path)?;
+            .set_from(&remote_store_path)?;
         builder.set_number(generation.number);
         let time = if let Ok(elapsed) = generation.creation_time.duration_since(UNIX_EPOCH) {
             elapsed.as_secs() as i64
@@ -210,7 +210,7 @@ where
         let mut bi = b.init_info();
         bi.reborrow()
             .init_store_path()
-            .build_from(&remote_store_path)?;
+            .set_from(&remote_store_path)?;
         bi.set_number(generation.number);
         let time = if let Ok(elapsed) = generation.creation_time.duration_since(UNIX_EPOCH) {
             elapsed.as_secs() as i64
@@ -310,9 +310,8 @@ impl ProfileRoots for DaemonProfileRoots {
         let n = <[u8]>::from_os_str(link.as_os_str())
             .ok_or_else(|| std::io::Error::other(format!("link {link:?} is not valid UTF-8")))?;
         b.set_gc_root(n);
-        b.reborrow()
-            .init_path()
-            .build_from(target)
+        b.init_path()
+            .set_from(target)
             .map_err(std::io::Error::other)?;
         req.send().promise.await.map_err(std::io::Error::other)?;
         Ok(())

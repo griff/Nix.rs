@@ -1,6 +1,6 @@
 use bytes::Bytes;
 use capnp::Error;
-use capnp_convert::{BuildFrom as _, ReadFrom, ReadInto as _, SetInto};
+use capnp_convert::{ReadFrom, ReadInto as _, SetFrom as _, SetInto};
 use nixrs::daemon::{
     BuildMode, BuildResult, BuildStatus, ClientOptions, KeyedBuildResult, QueryMissingResult,
     UnkeyedValidPathInfo, ValidPathInfo,
@@ -142,7 +142,7 @@ impl<'b> SetInto<nix_daemon_capnp::build_result::Builder<'b>> for BuildResult {
         builder
             .reborrow()
             .init_built_outputs()
-            .build_from(&self.built_outputs)?;
+            .set_from(&self.built_outputs)?;
         Ok(())
     }
 }
@@ -185,8 +185,8 @@ impl<'b> SetInto<nix_daemon_capnp::keyed_build_result::Builder<'b>> for KeyedBui
         &self,
         builder: &mut nix_daemon_capnp::keyed_build_result::Builder<'b>,
     ) -> capnp::Result<()> {
-        builder.reborrow().init_path().build_from(&self.path)?;
-        builder.reborrow().init_result().build_from(&self.result)?;
+        builder.reborrow().init_path().set_from(&self.path)?;
+        builder.reborrow().init_result().set_from(&self.result)?;
         Ok(())
     }
 }
@@ -207,15 +207,15 @@ impl<'b> SetInto<nix_daemon_capnp::query_missing_result::Builder<'b>> for QueryM
         builder
             .reborrow()
             .init_unknown(self.unknown.len() as u32)
-            .build_from(&self.unknown)?;
+            .set_from(&self.unknown)?;
         builder
             .reborrow()
             .init_will_build(self.will_build.len() as u32)
-            .build_from(&self.will_build)?;
+            .set_from(&self.will_build)?;
         builder
             .reborrow()
             .init_will_substitute(self.will_substitute.len() as u32)
-            .build_from(&self.will_substitute)?;
+            .set_from(&self.will_substitute)?;
         builder.set_download_size(self.download_size);
         builder.set_nar_size(self.nar_size);
         Ok(())
@@ -247,22 +247,22 @@ impl<'b> SetInto<nix_daemon_capnp::unkeyed_valid_path_info::Builder<'b>> for Unk
         builder: &mut nix_daemon_capnp::unkeyed_valid_path_info::Builder<'b>,
     ) -> capnp::Result<()> {
         if let Some(deriver) = self.deriver.as_ref() {
-            builder.reborrow().init_deriver().build_from(deriver)?;
+            builder.reborrow().init_deriver().set_from(deriver)?;
         }
         builder.set_nar_hash(self.nar_hash.digest_bytes());
         builder
             .reborrow()
             .init_references(self.references.len() as u32)
-            .build_from(&self.references)?;
+            .set_from(&self.references)?;
         builder.set_registration_time(self.registration_time);
         builder.set_nar_size(self.nar_size);
         builder.set_ultimate(self.ultimate);
         builder
             .reborrow()
             .init_signatures(self.signatures.len() as u32)
-            .build_from(&self.signatures)?;
+            .set_from(&self.signatures)?;
         if let Some(ca) = self.ca.as_ref() {
-            builder.reborrow().init_ca().build_from(ca)?;
+            builder.reborrow().init_ca().set_from(ca)?;
         }
         Ok(())
     }
@@ -307,8 +307,8 @@ impl<'b> SetInto<nix_daemon_capnp::valid_path_info::Builder<'b>> for ValidPathIn
         &self,
         builder: &mut nix_daemon_capnp::valid_path_info::Builder<'b>,
     ) -> capnp::Result<()> {
-        builder.reborrow().init_path().build_from(&self.path)?;
-        builder.reborrow().init_info().build_from(&self.info)?;
+        builder.reborrow().init_path().set_from(&self.path)?;
+        builder.reborrow().init_info().set_from(&self.info)?;
         Ok(())
     }
 }

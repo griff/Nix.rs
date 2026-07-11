@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use capnp_convert::BuildFrom as _;
+use capnp_convert::SetFrom as _;
 use nixrs::hash::NarHash;
 use nixrs::store_path::StorePath;
 
@@ -23,7 +23,7 @@ impl nar::Server for DaemonNar {
         let stream = params.get()?.get_stream()?;
         let mut req = self.store.nar_from_path_request();
         let mut b = req.get();
-        b.reborrow().init_path().build_from(&*self.store_path)?;
+        b.reborrow().init_path().set_from(&*self.store_path)?;
         b.set_stream(stream);
         req.send().promise.await?;
         Ok(())

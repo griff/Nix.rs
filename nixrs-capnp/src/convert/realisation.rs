@@ -1,5 +1,5 @@
 use capnp::Error;
-use capnp_convert::{BuildFrom as _, ReadFrom, ReadInto as _, SetInto};
+use capnp_convert::{ReadFrom, ReadInto as _, SetFrom as _, SetInto};
 use nixrs::realisation::{DrvOutput, Realisation};
 
 use crate::capnp::nix_daemon_capnp;
@@ -12,7 +12,7 @@ impl<'b> SetInto<nix_daemon_capnp::drv_output::Builder<'b>> for DrvOutput {
         builder
             .reborrow()
             .init_drv_hash()
-            .build_from(&self.drv_hash)?;
+            .set_from(&self.drv_hash)?;
         builder.set_output_name(&self.output_name);
         Ok(())
     }
@@ -34,19 +34,19 @@ impl<'b> SetInto<nix_daemon_capnp::realisation::Builder<'b>> for Realisation {
         &self,
         builder: &mut nix_daemon_capnp::realisation::Builder<'b>,
     ) -> capnp::Result<()> {
-        builder.reborrow().init_id().build_from(&self.id)?;
+        builder.reborrow().init_id().set_from(&self.id)?;
         builder
             .reborrow()
             .init_out_path()
-            .build_from(&self.out_path)?;
+            .set_from(&self.out_path)?;
         builder
             .reborrow()
             .init_signatures(self.signatures.len() as u32)
-            .build_from(&self.signatures)?;
+            .set_from(&self.signatures)?;
         builder
             .reborrow()
             .init_dependent_realisations()
-            .build_from(&self.dependent_realisations)?;
+            .set_from(&self.dependent_realisations)?;
         Ok(())
     }
 }

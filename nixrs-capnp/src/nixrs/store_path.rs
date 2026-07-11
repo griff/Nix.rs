@@ -8,7 +8,7 @@ use std::ops::{Deref, DerefMut};
 use std::rc::Rc;
 
 use capnp::Error as CapError;
-use capnp_convert::{BuildFrom as _, ReadFrom, ReadInto as _, SetInto};
+use capnp_convert::{ReadFrom, ReadInto as _, SetFrom as _, SetInto};
 use capnp_rpc::{new_client, new_future_client};
 use futures::TryFutureExt as _;
 use futures::future::{select_all, try_join, try_join_all};
@@ -98,7 +98,7 @@ impl<'b> SetInto<nix_types_capnp::store_path::Builder<'b>> for RemoteStorePath {
         &self,
         builder: &mut nix_types_capnp::store_path::Builder<'b>,
     ) -> capnp::Result<()> {
-        builder.build_from(&*self.store_path)
+        builder.set_from(&*self.store_path)
     }
 }
 
@@ -107,7 +107,7 @@ impl<'b> SetInto<remote_store_path::Builder<'b>> for RemoteStorePath {
         builder
             .reborrow()
             .init_store_path()
-            .build_from(&*self.store_path)?;
+            .set_from(&*self.store_path)?;
         builder.set_access(self.client.clone());
         Ok(())
     }
@@ -150,7 +150,7 @@ impl RemoteStorePath {
         req.get()
             .init_params()
             .init_by_store_path()
-            .build_from(&store_path)?;
+            .set_from(&store_path)?;
         let client = req.send().pipeline.get_path().get_access();
         let store_path = Rc::new(store_path);
         Ok(RemoteStorePath { store_path, client })
@@ -164,7 +164,7 @@ impl RemoteStorePath {
         req.get()
             .init_params()
             .init_by_store_path()
-            .build_from(&store_path)?;
+            .set_from(&store_path)?;
         let res = req.send().promise.await?;
         let r = res.get()?.get_path()?;
         if r.has_access() {
@@ -284,7 +284,7 @@ impl RemoteStorePathSet {
         let mut res = Vec::with_capacity(self.len());
         for path in self.iter() {
             let mut req = receiver.add_request();
-            req.get().init_path().build_from(path)?;
+            req.get().init_path().set_from(path)?;
             res.push(req.send().promise);
         }
         try_join_all(res).await?;
@@ -311,7 +311,7 @@ impl SetInto<capnp::struct_list::Builder<'_, remote_store_path::Owned>> for Remo
         &self,
         builder: &mut capnp::struct_list::Builder<'_, remote_store_path::Owned>,
     ) -> capnp::Result<()> {
-        builder.build_from(&self.0)
+        builder.set_from(&self.0)
     }
 }
 
@@ -322,7 +322,7 @@ impl SetInto<capnp::struct_list::Builder<'_, nix_types_capnp::store_path::Owned>
         &self,
         builder: &mut capnp::struct_list::Builder<'_, nix_types_capnp::store_path::Owned>,
     ) -> capnp::Result<()> {
-        builder.build_from(&self.0)
+        builder.set_from(&self.0)
     }
 }
 
@@ -350,7 +350,7 @@ impl DaemonStorePathAccess {
             let store_path = self.store_path.clone();
 
             spawn_local(async move {
-                if let Err(err) = req.get().init_path().build_from(&*store_path) {
+                if let Err(err) = req.get().init_path().set_from(&*store_path) {
                     let _ = sender.send(Err(err));
                     return;
                 }
@@ -407,7 +407,7 @@ impl store_path_access::Server for DaemonStorePathAccess {
         _params: store_path_access::GetStorePathParams,
         mut result: store_path_access::GetStorePathResults,
     ) -> capnp::Result<()> {
-        result.get().init_path().build_from(&*self.store_path)?;
+        result.get().init_path().set_from(&*self.store_path)?;
         Ok(())
     }
 
@@ -420,7 +420,7 @@ impl store_path_access::Server for DaemonStorePathAccess {
         self.with_info(move |info| {
             if let Some(deriver) = info.deriver.as_ref() {
                 let remote_store_path = RemoteStorePath::daemon_path(store, deriver.clone());
-                result.get().init_deriver().build_from(&remote_store_path)?;
+                result.get().init_deriver().set_from(&remote_store_path)?;
             }
             Ok(())
         })
@@ -441,7 +441,7 @@ impl store_path_access::Server for DaemonStorePathAccess {
                     RemoteStorePath::daemon_path(store.clone(), store_path.clone());
                 b.reborrow()
                     .get(index as u32)
-                    .build_from(&remote_store_path)?;
+                    .set_from(&remote_store_path)?;
             }
             Ok(())
         })
@@ -517,7 +517,7 @@ impl store_path_access::Server for DaemonStorePathAccess {
                 builder
                     .reborrow()
                     .init_deriver()
-                    .build_from(&remote_store_path)?;
+                    .set_from(&remote_store_path)?;
             }
             builder.set_nar_hash(info.nar_hash.digest_bytes());
             let mut b = builder
@@ -528,7 +528,7 @@ impl store_path_access::Server for DaemonStorePathAccess {
                     RemoteStorePath::daemon_path(store.clone(), store_path.clone());
                 b.reborrow()
                     .get(index as u32)
-                    .build_from(&remote_store_path)?;
+                    .set_from(&remote_store_path)?;
             }
             builder.set_registration_time(info.registration_time);
             builder.set_nar_size(info.nar_size);
@@ -536,9 +536,9 @@ impl store_path_access::Server for DaemonStorePathAccess {
             builder
                 .reborrow()
                 .init_signatures(info.signatures.len() as u32)
-                .build_from(&info.signatures)?;
+                .set_from(&info.signatures)?;
             if let Some(ca) = info.ca.as_ref() {
-                builder.init_ca().build_from(ca)?;
+                builder.init_ca().set_from(ca)?;
             }
             Ok(())
         })
@@ -591,7 +591,7 @@ impl store_path_store::Server for DaemonStorePathStore {
             let remote_store_path = RemoteStorePath::daemon_path(store.clone(), store_path);
             b.reborrow()
                 .get(index as u32)
-                .build_from(&remote_store_path)?;
+                .set_from(&remote_store_path)?;
         }
         Ok(())
     }
@@ -607,12 +607,12 @@ impl store_path_store::Server for DaemonStorePathStore {
                 let store_path = store_path?.read_into()?;
                 debug!("Lookup store path {store_path}");
                 let mut req = store.is_valid_path_request();
-                req.get().init_path().build_from(&store_path)?;
+                req.get().init_path().set_from(&store_path)?;
                 let resp = req.send().promise.await?;
                 if resp.get()?.get_valid() {
                     debug!("Store path {store_path} is valid");
                     let remote_store_path = RemoteStorePath::daemon_path(store, store_path);
-                    result.get().init_path().build_from(&remote_store_path)?;
+                    result.get().init_path().set_from(&remote_store_path)?;
                 } else {
                     debug!("Store path {store_path} is invalid");
                 }
@@ -628,7 +628,7 @@ impl store_path_store::Server for DaemonStorePathStore {
                 if r.has_path() {
                     let store_path: StorePath = r.get_path()?.read_into()?;
                     let remote_store_path = RemoteStorePath::daemon_path(store, store_path);
-                    result.get().init_path().build_from(&remote_store_path)?;
+                    result.get().init_path().set_from(&remote_store_path)?;
                 }
             }
         }
@@ -654,7 +654,7 @@ impl store_path_store::Server for DaemonStorePathStore {
         let mut b = req.get();
         b.reborrow()
             .init_paths(closure.len() as u32)
-            .build_from(&closure)?;
+            .set_from(&closure)?;
         b.set_substitute(rp.get_substitute());
         let valid_res = req.send().promise.await?;
         for v in valid_res.get()?.get_valid_set()? {
@@ -691,7 +691,7 @@ impl store_path_store::Server for DaemonStorePathStore {
                 .get_info()?
                 .read_into()?;
             let mut req = stream.add_request();
-            req.get().init_info().build_from(&info)?;
+            req.get().init_info().set_from(&info)?;
             let res = req.send();
             let bs = res.pipeline.get_stream();
             let mut write = item

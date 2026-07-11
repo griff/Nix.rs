@@ -1,1 +1,4 @@
-{}
+{
+  "git+https://github.com/griff/capnp-extras.git#capnp-convert@0.1.0": "1awagj392r09h55h9dwbgz685cic8mwm0hnjhxpry964w2zdvyp1",
+  "git+https://github.com/griff/capnp-extras.git#capnp-rpc-tokio@0.1.0": "1awagj392r09h55h9dwbgz685cic8mwm0hnjhxpry964w2zdvyp1"
+}
