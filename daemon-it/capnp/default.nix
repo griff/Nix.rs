@@ -1,4 +1,4 @@
-{ pkgs, project, lib, ... }:
+{ project, ... }:
 let
   crate = project.crates.workspaceMembers.daemon-it-capnp.build.override {
     runTests = true;

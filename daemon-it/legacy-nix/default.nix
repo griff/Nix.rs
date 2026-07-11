@@ -1,4 +1,4 @@
-{ pkgs, project, lib, ... }: let
+{ project, ... }: let
   mkDaemonTest = project.daemon-it.mk-daemon-test;
   legacy-nix = project.nix.all-nix;
 in {

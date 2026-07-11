@@ -1,4 +1,4 @@
-{ pkgs, project, lib, ... }:
+{ project, ... }:
 project.crates.workspaceMembers.nixrs-capnp.build.override {
   runTests = true;
 }
