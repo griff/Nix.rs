@@ -53,6 +53,16 @@ rec {
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
+    "daemon-it-unlogged" = rec {
+      packageId = "daemon-it-unlogged";
+      build = internal.buildRustCrateWithFeatures {
+        packageId = "daemon-it-unlogged";
+      };
+
+      # Debug support which might change between releases.
+      # File a bug if you depend on any for non-debug work!
+      debug = internal.debugCrate { inherit packageId; };
+    };
     "nix-docker-build" = rec {
       packageId = "nix-docker-build";
       build = internal.buildRustCrateWithFeatures {
@@ -137,6 +147,16 @@ rec {
       packageId = "nixrs-ssh-store";
       build = internal.buildRustCrateWithFeatures {
         packageId = "nixrs-ssh-store";
+      };
+
+      # Debug support which might change between releases.
+      # File a bug if you depend on any for non-debug work!
+      debug = internal.debugCrate { inherit packageId; };
+    };
+    "taniwha-daemon-unlogged" = rec {
+      packageId = "taniwha-daemon-unlogged";
+      build = internal.buildRustCrateWithFeatures {
+        packageId = "taniwha-daemon-unlogged";
       };
 
       # Debug support which might change between releases.
@@ -2079,6 +2099,55 @@ rec {
           {
             name = "tracing-subscriber";
             packageId = "tracing-subscriber";
+          }
+        ];
+
+      };
+      "daemon-it-unlogged" = rec {
+        crateName = "daemon-it-unlogged";
+        version = "0.1.0";
+        edition = "2024";
+        crateBin = [
+          {
+            name = "daemon-it-unlogged";
+            path = "src/main.rs";
+            requiredFeatures = [ ];
+          }
+        ];
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./daemon-it/unlogged; };
+        dependencies = [
+          {
+            name = "clap";
+            packageId = "clap";
+            features = [ "derive" ];
+          }
+          {
+            name = "clap-verbosity-flag";
+            packageId = "clap-verbosity-flag";
+            usesDefaultFeatures = false;
+            features = [ "tracing" ];
+          }
+          {
+            name = "nixrs";
+            packageId = "nixrs";
+          }
+          {
+            name = "taniwha-daemon-unlogged";
+            packageId = "taniwha-daemon-unlogged";
+          }
+          {
+            name = "tokio";
+            packageId = "tokio";
+            features = [ "io-std" ];
+          }
+          {
+            name = "tracing";
+            packageId = "tracing";
+          }
+          {
+            name = "tracing-subscriber";
+            packageId = "tracing-subscriber";
+            features = [ "env-filter" ];
           }
         ];
 
@@ -4879,6 +4948,11 @@ rec {
             packageId = "auto_impl";
           }
           {
+            name = "futures-core";
+            packageId = "futures-core";
+            optional = true;
+          }
+          {
             name = "korio-core";
             packageId = "korio-core";
           }
@@ -4896,6 +4970,7 @@ rec {
           "stream" = [ "dep:futures-core" ];
           "valuable" = [ "dep:valuable" ];
         };
+        resolvedDefaultFeatures = [ "stream" ];
       };
       "korio-capture" = rec {
         crateName = "korio-capture";
@@ -9947,6 +10022,61 @@ rec {
           }
         ];
 
+      };
+      "taniwha-daemon-unlogged" = rec {
+        crateName = "taniwha-daemon-unlogged";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./taniwha-daemon-unlogged; };
+        libName = "taniwha_daemon_unlogged";
+        dependencies = [
+          {
+            name = "futures-channel";
+            packageId = "futures-channel";
+          }
+          {
+            name = "futures-util";
+            packageId = "futures-util";
+          }
+          {
+            name = "http";
+            packageId = "http";
+          }
+          {
+            name = "korio";
+            packageId = "korio";
+            features = [ "stream" ];
+          }
+          {
+            name = "korio-capture";
+            packageId = "korio-capture";
+          }
+          {
+            name = "korio-subscriber";
+            packageId = "korio-subscriber";
+          }
+          {
+            name = "nixrs";
+            packageId = "nixrs";
+            features = [ "daemon" "test" ];
+          }
+          {
+            name = "taniwha-log-korio";
+            packageId = "taniwha-log-korio";
+          }
+          {
+            name = "tokio";
+            packageId = "tokio";
+          }
+          {
+            name = "tracing";
+            packageId = "tracing";
+          }
+        ];
+        features = {
+          "daemon-client-process" = [ "nixrs/daemon-client-process" ];
+        };
+        resolvedDefaultFeatures = [ "daemon-client-process" "internal-logs" ];
       };
       "taniwha-io" = rec {
         crateName = "taniwha-io";

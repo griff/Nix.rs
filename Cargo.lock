@@ -679,6 +679,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "daemon-it-unlogged"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "clap-verbosity-flag",
+ "nixrs",
+ "taniwha-daemon-unlogged",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "darling"
 version = "0.20.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1546,6 +1559,7 @@ version = "0.1.0"
 source = "git+https://github.com/griff/korio.git#28a8f0eefaf18d9f288e9b5d646a295d3dd8cc09"
 dependencies = [
  "auto_impl",
+ "futures-core",
  "korio-core",
  "korio-data",
  "pin-project-lite",
@@ -3060,6 +3074,22 @@ checksum = "8e1d1b10ced5ca923a1fcb8d03e96b8d3268065d724548c0211415ff6ac6bac4"
 dependencies = [
  "core-foundation-sys",
  "libc",
+]
+
+[[package]]
+name = "taniwha-daemon-unlogged"
+version = "0.1.0"
+dependencies = [
+ "futures-channel",
+ "futures-util",
+ "http",
+ "korio",
+ "korio-capture",
+ "korio-subscriber",
+ "nixrs",
+ "taniwha-log-korio",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

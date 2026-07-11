@@ -1,0 +1,5 @@
+[working-directory: '../suite']
+test *TEST_ARGS: build
+    NIX_IMPL="../unlogged/run-tests.json" cargo test -- {{TEST_ARGS}}
+build:
+    cargo build

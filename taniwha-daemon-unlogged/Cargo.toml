@@ -1,0 +1,24 @@
+[package]
+name = "taniwha-daemon-unlogged"
+version = "0.1.0"
+edition = "2024"
+rust-version.workspace = true
+
+[features]
+daemon-client-process = ["nixrs/daemon-client-process"]
+internal-logs = []
+
+[dependencies]
+futures-channel.workspace = true
+futures-util.workspace = true
+http.workspace = true
+korio = { workspace = true, features = [ "stream" ] }
+korio-capture.workspace = true
+korio-subscriber.workspace = true
+nixrs = { workspace = true, features = [ "daemon", "test" ] }
+taniwha-log-korio.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

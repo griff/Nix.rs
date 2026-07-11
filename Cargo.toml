@@ -11,6 +11,8 @@ members = [
     "examples/nix-docker-build",
     "daemon-it/suite",
     "daemon-it/capnp",
+    "daemon-it/unlogged",
+    "taniwha-daemon-unlogged",
     "taniwha-io",
     "taniwha-log-korio",
 ]
@@ -24,7 +26,9 @@ nixrs.path = "./nixrs"
 nixrs-capnp.path = "./nixrs-capnp"
 nixrs-derive.path = "./nixrs-derive"
 nixrs-legacy.path = "./nixrs-legacy"
+taniwha-daemon-unlogged.path = "./taniwha-daemon-unlogged"
 taniwha-io.path = "./taniwha-io"
+taniwha-log-korio.path = "./taniwha-log-korio"
 
 # Others
 async-stream = "0.3.6"

@@ -1,0 +1,8 @@
+{
+  "name": "daemon-it-unlogged",
+  "program": "../../target/debug/daemon-it-unlogged",
+  "args": [],
+  "protocol_range": "1.10..1.37",
+  "quirks": [],
+  "skipped": []
+}
