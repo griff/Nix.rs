@@ -37,7 +37,7 @@ where
             )));
         }
         let item = item?;
-        let span = debug_span!("write_path_to_store", idx, size, ?item.info.path, ?item.info.info.nar_hash, ?item.info.info.nar_size, ?item.info.info);
+        let span = debug_span!("write_path_to_store", idx, size, ?item.info.path, ?item.info.info.nar_hash, ?item.info.info.nar_size);
         async {
             debug!(idx, size, "Item CA {:?}", item.info.info.ca);
             writer.write_value(&item.info).await?;
@@ -104,8 +104,13 @@ where
         count: count as usize,
         stream: try_stream! {
             for idx in 0..count {
-                let info : ValidPathInfo = source.get_reader().await?.read_value().await?;
-                trace!(idx, count, %info.path, ?info.info.nar_hash, %info.info.nar_size, "Reading {}", info.path);
+                let info : ValidPathInfo = {
+                    let the_reader = source.get_reader().await?;
+                    trace!("Reading ValidPathInfo");
+                    let info : ValidPathInfo = the_reader.read_value().await?;
+                    trace!(idx, count, %info.path, ?info.info.nar_hash, %info.info.nar_size, "Reading {}", info.path);
+                    info
+                };
                 let reader = source.lend(|r| {
                     NarBytesReader::new(r)
                 });

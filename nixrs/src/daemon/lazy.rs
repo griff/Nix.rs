@@ -2,6 +2,7 @@ use std::future::ready;
 use std::pin::Pin;
 
 use tokio::io::AsyncBufRead;
+use tracing::trace;
 
 use crate::daemon::{
     DaemonError, DaemonResult, DaemonStore, FutureResultExt, HandshakeDaemonStore, HasTrustLevel,
@@ -107,13 +108,22 @@ where
 
     pub fn connection(&mut self) -> impl ResultLog<Output = DaemonResult<&mut C>> {
         make_result(|logger| async move {
+            trace!("Lazy connection");
             let next = match std::mem::replace(&mut self.inner, Inner::Invalid) {
                 Inner::PreHandshake(pre_handshake) => {
+                    trace!("lazy pre-handshake");
                     Inner::Connection(pre_handshake.handshake().forward_logs(logger).await)
                 }
-                Inner::Handshake(fut) => Inner::Connection(fut.forward_logs(logger).await),
-                e => e,
+                Inner::Handshake(fut) => {
+                    trace!("lazy handshake");
+                    Inner::Connection(fut.forward_logs(logger).await)
+                }
+                e => {
+                    trace!("lazy connectiong");
+                    e
+                }
             };
+            trace!("with next");
             self.inner = next;
             match &mut self.inner {
                 Inner::PreHandshake(_) => unreachable!(),
