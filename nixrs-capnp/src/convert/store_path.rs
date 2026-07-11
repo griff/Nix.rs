@@ -3,7 +3,7 @@ use capnp_convert::{ReadFrom, ReadInto as _, SetFrom as _, SetInto};
 use nixrs::hash;
 use nixrs::store_path::{
     ContentAddress, ContentAddressMethodAlgorithm, FixedOutput, FixedOutputMethod,
-    FixedOutputMethodAlgorithm, StorePath, StorePathHash, StorePathName,
+    FixedOutputMethodAlgorithm, FullStorePath, StorePath, StorePathHash, StorePathName,
 };
 
 use crate::capnp::{nix_daemon_capnp, nix_types_capnp, nixrs_capnp};
@@ -66,6 +66,16 @@ impl<'r> ReadFrom<nixrs_capnp::remote_store_path::Reader<'r>> for Option<StorePa
         } else {
             Ok(None)
         }
+    }
+}
+
+impl<'b> SetInto<nix_types_capnp::store_path::Builder<'b>> for FullStorePath {
+    fn set_into(
+        &self,
+        builder: &mut nix_types_capnp::store_path::Builder<'b>,
+    ) -> capnp::Result<()> {
+        builder.reborrow().set_from(self.path())?;
+        Ok(())
     }
 }
 

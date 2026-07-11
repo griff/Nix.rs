@@ -1,15 +1,14 @@
-use std::{
-    cell::RefCell,
-    pin::pin,
-    rc::Rc,
-    task::{Poll, ready},
-};
+use std::cell::RefCell;
+use std::future::ready;
+use std::pin::pin;
+use std::rc::Rc;
+use std::task::{Poll, ready};
 
 use bytes::Bytes;
-use capnp::capability::Promise;
 use capnp_rpc::new_client;
 use capnp_rpc_tokio::stream::{ByteStreamWrap, ByteStreamWriter};
-use futures::{Sink, SinkExt as _, Stream, TryFutureExt as _, TryStreamExt as _, channel::mpsc};
+use futures::future::{FutureExt as _, LocalBoxFuture, TryFutureExt as _};
+use futures::{Sink, SinkExt as _, Stream, TryStreamExt as _, channel::mpsc};
 use nixrs::archive::{NarEvent, parse_nar};
 use pin_project_lite::pin_project;
 use tokio::io::{
@@ -24,7 +23,7 @@ pin_project! {
         handler: node_handler::Client,
         closing: bool,
         #[pin]
-        active_send: Option<Promise<(), capnp::Error>>,
+        active_send: Option<LocalBoxFuture<'static, capnp::Result<()>>>,
     }
 }
 
@@ -80,46 +79,49 @@ where
             return Err(capnp::Error::failed("Already active send".into()));
         }
         let handler = self.handler.clone();
-        self.active_send = Some(Promise::from_future(async move {
-            match item {
-                NarEvent::File {
-                    name,
-                    executable,
-                    size,
-                    reader,
-                } => {
-                    let mut req = handler.file_request();
-                    let mut b = req.get();
-                    b.set_name(&name);
-                    b.set_executable(executable);
-                    b.set_size(size);
-                    let res = req.send().promise.await?;
-                    let r = res.get()?;
-                    if r.has_write_to() {
-                        let mut writer = ByteStreamWriter::new(r.get_write_to()?);
-                        let mut reader = pin!(reader);
-                        copy_buf(&mut reader, &mut writer).await?;
-                        writer.shutdown().await?;
+        self.active_send = Some(
+            async move {
+                match item {
+                    NarEvent::File {
+                        name,
+                        executable,
+                        size,
+                        reader,
+                    } => {
+                        let mut req = handler.file_request();
+                        let mut b = req.get();
+                        b.set_name(&name);
+                        b.set_executable(executable);
+                        b.set_size(size);
+                        let res = req.send().promise.await?;
+                        let r = res.get()?;
+                        if r.has_write_to() {
+                            let mut writer = ByteStreamWriter::new(r.get_write_to()?);
+                            let mut reader = pin!(reader);
+                            copy_buf(&mut reader, &mut writer).await?;
+                            writer.shutdown().await?;
+                        }
+                    }
+                    NarEvent::Symlink { name, target } => {
+                        let mut req = handler.symlink_request();
+                        let mut b = req.get();
+                        b.set_name(&name);
+                        b.set_target(&target);
+                        req.send().await?;
+                    }
+                    NarEvent::StartDirectory { name } => {
+                        let mut req = handler.start_directory_request();
+                        req.get().set_name(&name);
+                        req.send().await?;
+                    }
+                    NarEvent::EndDirectory => {
+                        handler.finish_directory_request().send().await?;
                     }
                 }
-                NarEvent::Symlink { name, target } => {
-                    let mut req = handler.symlink_request();
-                    let mut b = req.get();
-                    b.set_name(&name);
-                    b.set_target(&target);
-                    req.send().await?;
-                }
-                NarEvent::StartDirectory { name } => {
-                    let mut req = handler.start_directory_request();
-                    req.get().set_name(&name);
-                    req.send().await?;
-                }
-                NarEvent::EndDirectory => {
-                    handler.finish_directory_request().send().await?;
-                }
+                Ok(())
             }
-            Ok(())
-        }));
+            .boxed_local(),
+        );
         Ok(())
     }
 
@@ -140,9 +142,14 @@ where
         ready!(self.as_mut().poll_active(cx))?;
         if !self.closing {
             self.closing = true;
-            self.active_send = Some(Promise::from_future(
-                self.handler.end_request().send().promise.map_ok(|_| ()),
-            ));
+            self.active_send = Some(
+                self.handler
+                    .end_request()
+                    .send()
+                    .promise
+                    .map_ok(|_| ())
+                    .boxed_local(),
+            );
             ready!(self.poll_active(cx))?;
         }
         Poll::Ready(Ok(()))
@@ -181,7 +188,7 @@ pub struct NodeHandlerPush {
 }
 
 impl NodeHandlerPush {
-    async fn send_event(&self, event: PushEvent) -> capnp::Result<()> {
+    async fn send_event(self: Rc<Self>, event: PushEvent) -> capnp::Result<()> {
         let mut sender = self.sender.borrow().clone();
         sender
             .send(event)
@@ -231,19 +238,19 @@ impl node_handler::Server for NodeHandlerPush {
         self.send_event(NarEvent::StartDirectory { name }).await
     }
 
-    async fn finish_directory(
+    fn finish_directory(
         self: Rc<Self>,
         _: node_handler::FinishDirectoryParams,
-    ) -> capnp::Result<()> {
-        self.send_event(NarEvent::EndDirectory).await
+    ) -> impl Future<Output = capnp::Result<()>> {
+        self.send_event(NarEvent::EndDirectory)
     }
 
-    async fn end(
+    fn end(
         self: Rc<Self>,
         _: node_handler::EndParams,
         _: node_handler::EndResults,
-    ) -> capnp::Result<()> {
+    ) -> impl Future<Output = capnp::Result<()>> {
         self.sender.borrow_mut().close_channel();
-        Ok(())
+        ready(Ok(()))
     }
 }

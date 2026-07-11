@@ -149,6 +149,7 @@ interface HasStoreDir {
 
 interface NixDaemon extends(HasStoreDir) {
     end @0 ();
+    ping @17 ();
     setOptions @1 (options :ClientOptions);
     isValidPath @2 (path :Types.StorePath) -> (valid :Bool);
     queryValidPaths @3 (paths :List(Types.StorePath), substitute :Bool) -> (validSet :List(Types.StorePath));

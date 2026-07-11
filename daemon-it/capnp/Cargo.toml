@@ -6,12 +6,17 @@ edition = "2024"
 license = "EUPL-1.2 OR MIT"
 
 [dependencies]
+capnp-rpc-tokio.workspace = true
 capnp-rpc.workspace = true
 clap.workspace = true
 clap-verbosity-flag.workspace = true
 futures.workspace = true
+korio-capture.workspace = true
+korio-subscriber.workspace = true
 nixrs.workspace = true
 nixrs-capnp.workspace = true
+taniwha-daemon-unlogged.workspace = true
+taniwha-daemon-pool.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true

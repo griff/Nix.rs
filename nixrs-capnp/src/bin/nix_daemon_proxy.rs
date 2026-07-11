@@ -7,6 +7,7 @@ use clap::Parser;
 use nixrs::daemon::server;
 use nixrs_capnp::capnp::nix_daemon_capnp::logged_nix_daemon;
 use nixrs_capnp::nix_daemon::LoggedCapnpStore;
+use taniwha_daemon_unlogged::server::CaptureDaemonStore;
 use tokio::net::UnixListener;
 use tokio::task::LocalSet;
 use tracing::level_filters::LevelFilter;
@@ -105,7 +106,7 @@ async fn run_main(args: Args) {
     let mut signal = std::pin::pin!(shutdown_signal());
 
     if args.stdio {
-        let store = LoggedCapnpStore::load(client).await.unwrap();
+        let store = CaptureDaemonStore::new(LoggedCapnpStore::load(client).await.unwrap());
         let b = server::Builder::new();
         tokio::select! {
             res = b.local_serve_connection(tokio::io::stdin(), tokio::io::stdout(), store) => {
@@ -163,7 +164,7 @@ async fn run_main(args: Args) {
             };
             */
             let client = client.clone();
-            let store = LoggedCapnpStore::load(client).await.unwrap();
+            let store = CaptureDaemonStore::new(LoggedCapnpStore::load(client).await.unwrap());
             tokio::task::spawn_local(async move {
                 let b = server::Builder::new();
                 let (reader, writer) = io.split();

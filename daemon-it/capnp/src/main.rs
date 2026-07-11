@@ -1,85 +1,72 @@
-use std::future::Future;
 use std::path::Path;
 
-use capnp_rpc::rpc_twoparty_capnp::Side;
-use capnp_rpc::{
-    Disconnector, RpcSystem, new_client, new_future_client, rpc_twoparty_capnp, twoparty,
-};
+use capnp_rpc::{RpcSystem, new_client, new_future_client};
+use capnp_rpc_tokio::builder::RpcSystemExt as _;
+use capnp_rpc_tokio::client::ClientBuilder;
 use clap::Parser;
-use futures::io as fio;
-use futures::{AsyncReadExt, TryFutureExt as _, try_join};
+use korio_subscriber::util::SubscriberInitExt as _;
 use nixrs::daemon::client::DaemonClient;
-use nixrs::daemon::{DaemonError, DaemonResult, MutexHandshakeStore, server};
-use nixrs_capnp::nix_daemon::{HandshakeLoggedCapnpServer, LoggedCapnpStore};
+use nixrs::daemon::{DaemonError, DaemonResult, server};
+use nixrs_capnp::capnp::nix_daemon_capnp::logged_nix_daemon;
+use nixrs_capnp::nix_daemon::{LoggedCapnpServer, LoggedCapnpStore};
 use nixrs_capnp::{DEFAULT_BUF_SIZE, from_error};
-use tokio::io::{AsyncRead, AsyncWrite, duplex};
+use taniwha_daemon_pool::DaemonClientBuilderExt as _;
+use taniwha_daemon_unlogged::server::CaptureDaemonStore;
+use tokio::io::{AsyncRead, AsyncWrite, duplex, split};
 use tokio::task::LocalSet;
+use tokio::try_join;
 use tracing::info;
-use tracing_subscriber::layer::SubscriberExt as _;
+use tracing_subscriber::layer::SubscriberExt;
 
-fn make_server<S>(client_stream: S) -> (impl Future<Output = DaemonResult<()>>, Disconnector<Side>)
+async fn make_server<S>(client_stream: S) -> DaemonResult<()>
 where
     S: AsyncRead + AsyncWrite + 'static,
 {
-    let (reader, writer) =
-        tokio_util::compat::TokioAsyncReadCompatExt::compat(client_stream).split();
+    let (reader, writer) = split(client_stream);
+    let client = ClientBuilder::default()
+        .connect_io::<logged_nix_daemon::Client, _, _>(reader, writer)
+        .await
+        .map_err(DaemonError::custom)?
+        .into_client();
 
-    let network = Box::new(twoparty::VatNetwork::new(
-        fio::BufReader::new(reader),
-        fio::BufWriter::new(writer),
-        rpc_twoparty_capnp::Side::Client,
-        Default::default(),
-    ));
-    let mut rpc_system = RpcSystem::new(network, None);
-    let disconnector = rpc_system.get_disconnector();
-    let client: nixrs_capnp::capnp::nix_daemon_capnp::logged_nix_daemon::Client =
-        rpc_system.bootstrap(rpc_twoparty_capnp::Side::Server);
-    tokio::task::spawn_local(rpc_system);
-    let ret = async move {
-        let store = LoggedCapnpStore::load(client)
-            .await
-            .map_err(DaemonError::custom)?;
-        let b = server::Builder::new();
-        b.local_serve_connection(tokio::io::stdin(), tokio::io::stdout(), store)
-            .await
-    };
-    (ret, disconnector)
+    let store = LoggedCapnpStore::load(client)
+        .await
+        .map_err(DaemonError::custom)?;
+    let store = CaptureDaemonStore::force_capture(store);
+    let b = server::Builder::new();
+    info!("RPC client starting");
+    let res = b
+        .local_serve_connection(tokio::io::stdin(), tokio::io::stdout(), store)
+        .await;
+    info!("RPC client done {res:?}");
+    res
 }
 
-fn make_client<S, P>(
-    server_stream: S,
-    socket: P,
-) -> (impl Future<Output = DaemonResult<()>>, Disconnector<Side>)
+async fn make_client<S, P>(server_stream: S, socket: P) -> DaemonResult<()>
 where
     S: AsyncRead + AsyncWrite + 'static,
     P: AsRef<Path> + Send + 'static,
 {
-    let (reader, writer) =
-        tokio_util::compat::TokioAsyncReadCompatExt::compat(server_stream).split();
-    let network = twoparty::VatNetwork::new(
-        futures::io::BufReader::new(reader),
-        futures::io::BufWriter::new(writer),
-        rpc_twoparty_capnp::Side::Server,
-        Default::default(),
-    );
+    let client: logged_nix_daemon::Client = new_future_client(async move {
+        let store = DaemonClient::builder()
+            .build_unix_pooled(socket)
+            .map_err(from_error)?;
 
-    let client: nixrs_capnp::capnp::nix_daemon_capnp::logged_nix_daemon::Client =
-        new_future_client(async move {
-            let store = DaemonClient::builder()
-                .build_unix(socket)
-                .await
-                .map_err(from_error)?;
-            let store = MutexHandshakeStore::new(store);
-
-            let rpc_server = HandshakeLoggedCapnpServer::new(store);
-            let client: nixrs_capnp::capnp::nix_daemon_capnp::logged_nix_daemon::Client =
-                new_client(rpc_server);
-            Ok(client)
-        });
-    let rpc_system = RpcSystem::new(Box::new(network), Some(client.client));
-    let disconnector = rpc_system.get_disconnector();
-    (rpc_system.map_err(DaemonError::custom), disconnector)
+        let rpc_server = LoggedCapnpServer::new(store);
+        let client: logged_nix_daemon::Client = new_client(rpc_server);
+        Ok(client)
+    });
+    info!("RPC server starting");
+    let (reader, writer) = split(server_stream);
+    let res = RpcSystem::builder()
+        .bootstrap(client)
+        .serve_connection(reader, writer)
+        .await
+        .map_err(DaemonError::custom);
+    info!("RPC server done {res:?}");
+    res
 }
+
 pub fn init_logging(verbosity: Option<tracing::Level>) {
     use tracing_subscriber::Layer as _;
     use tracing_subscriber::util::SubscriberInitExt as _;
@@ -102,6 +89,19 @@ pub fn init_logging(verbosity: Option<tracing::Level>) {
     });
 
     tracing_subscriber::registry().with(layered).init();
+    korio_capture::default_capture_dispatch().init();
+}
+
+async fn run_main() -> DaemonResult<()> {
+    let (client_stream, server_stream) = duplex(DEFAULT_BUF_SIZE);
+
+    let server_fut = make_server(client_stream);
+
+    //let (server_fut, _server_disconnect) = make_server(client_stream);
+    let socket = std::env::var_os("NIXRS_SOCKET").unwrap();
+    let client_fut = make_client(server_stream, socket);
+    try_join!(client_fut, server_fut)?;
+    Ok(())
 }
 
 #[derive(Debug, Parser)]
@@ -122,15 +122,5 @@ pub async fn main() {
     );
     info!("Running test");
     let local = LocalSet::new();
-    local
-        .run_until(async move {
-            let (client_stream, server_stream) = duplex(DEFAULT_BUF_SIZE);
-
-            let (server_fut, _server_disconnect) = make_server(client_stream);
-            let socket = std::env::var_os("NIXRS_SOCKET").unwrap();
-            let (client_fut, _client_disconnect) = make_client(server_stream, socket);
-            try_join!(client_fut, server_fut)
-        })
-        .await
-        .unwrap();
+    local.run_until(run_main()).await.unwrap();
 }

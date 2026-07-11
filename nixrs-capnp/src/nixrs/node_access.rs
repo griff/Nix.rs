@@ -1,4 +1,5 @@
 use std::ffi::{OsStr, OsString};
+use std::future::ready;
 use std::io;
 use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::fs::PermissionsExt;
@@ -113,11 +114,10 @@ impl node_access::Server for PathNodeAccess {
             nb.set_directory(());
             Ok(())
         } else if self.inner.metadata.is_symlink() {
-            let me = self.clone();
             let mut nb = result.get().init_node();
-            nb.set_name(me.name()?);
+            nb.set_name(self.name()?);
             let mut b = nb.init_symlink();
-            let target = read_link(&me.inner.path).await?;
+            let target = read_link(&self.inner.path).await?;
             let target = Vec::from_os_string(target.into_os_string()).map_err(|target_s| {
                 io::Error::other(format!("target {target_s:?} not valid UTF-8"))
             })?;
@@ -143,34 +143,34 @@ impl node_access::Server for PathNodeAccess {
         }
     }
 
-    async fn as_directory(
+    fn as_directory(
         self: Rc<Self>,
         _params: node_access::AsDirectoryParams,
         mut result: node_access::AsDirectoryResults,
-    ) -> capnp::Result<()> {
+    ) -> impl Future<Output = capnp::Result<()>> {
         if self.inner.metadata.is_dir() {
             let client = new_client_from_rc(self.clone());
             result.get().set_directory(client);
-            Ok(())
+            ready(Ok(()))
         } else {
-            Err(capnp::Error::failed("node is not a directory".into()))
+            ready(Err(capnp::Error::failed("node is not a directory".into())))
         }
     }
 
-    async fn as_file(
+    fn as_file(
         self: Rc<Self>,
         _params: node_access::AsFileParams,
         mut result: node_access::AsFileResults,
-    ) -> capnp::Result<()> {
+    ) -> impl Future<Output = capnp::Result<()>> {
         if self.inner.metadata.is_file() {
             let client = new_client(PathFileAccess {
                 path: self.inner.path.clone(),
                 metadata: self.inner.metadata.clone(),
             });
             result.get().set_file(client);
-            Ok(())
+            ready(Ok(()))
         } else {
-            Err(capnp::Error::failed("node is not a file".into()))
+            ready(Err(capnp::Error::failed("node is not a file".into())))
         }
     }
 
@@ -196,30 +196,30 @@ impl node_access::Server for PathNodeAccess {
 }
 
 impl directory_access::Server for PathNodeAccess {
-    async fn get_size(
+    fn get_size(
         self: Rc<Self>,
         _params: directory_access::GetSizeParams,
         mut result: directory_access::GetSizeResults,
-    ) -> capnp::Result<()> {
+    ) -> impl Future<Output = capnp::Result<()>> {
         result.get().set_size(self.inner.metadata.len());
-        Ok(())
+        ready(Ok(()))
     }
 
-    async fn get_extra(
+    fn get_extra(
         self: Rc<Self>,
         _params: directory_access::GetExtraParams,
         _result: directory_access::GetExtraResults,
-    ) -> capnp::Result<()> {
-        Ok(())
+    ) -> impl Future<Output = capnp::Result<()>> {
+        ready(Ok(()))
     }
 
-    async fn get_extras(
+    fn get_extras(
         self: Rc<Self>,
         _params: directory_access::GetExtrasParams,
         mut result: directory_access::GetExtrasResults,
-    ) -> capnp::Result<()> {
+    ) -> impl Future<Output = capnp::Result<()>> {
         result.get().init_extras(0);
-        Ok(())
+        ready(Ok(()))
     }
 
     async fn list(
@@ -312,13 +312,13 @@ pub struct PathFileAccess {
 }
 
 impl blob::Server for PathFileAccess {
-    async fn get_size(
+    fn get_size(
         self: Rc<Self>,
         _params: blob::GetSizeParams,
         mut result: blob::GetSizeResults,
-    ) -> capnp::Result<()> {
+    ) -> impl Future<Output = capnp::Result<()>> {
         result.get().set_size(self.metadata.len());
-        Ok(())
+        ready(Ok(()))
     }
 
     async fn write_to(
@@ -356,11 +356,11 @@ impl blob::Server for PathFileAccess {
 }
 
 impl file_access::Server for PathFileAccess {
-    async fn get_executable(
+    fn get_executable(
         self: Rc<Self>,
         _params: file_access::GetExecutableParams,
         mut result: file_access::GetExecutableResults,
-    ) -> capnp::Result<()> {
+    ) -> impl Future<Output = capnp::Result<()>> {
         let mut b = result.get();
         #[cfg(unix)]
         {
@@ -371,24 +371,16 @@ impl file_access::Server for PathFileAccess {
         {
             b.set_flag(false);
         }
-        Ok(())
+        ready(Ok(()))
     }
 
-    async fn get_extra(
-        self: Rc<Self>,
-        _params: file_access::GetExtraParams,
-        _result: file_access::GetExtraResults,
-    ) -> capnp::Result<()> {
-        Ok(())
-    }
-
-    async fn get_extras(
+    fn get_extras(
         self: Rc<Self>,
         _params: file_access::GetExtrasParams,
         mut result: file_access::GetExtrasResults,
-    ) -> capnp::Result<()> {
+    ) -> impl Future<Output = capnp::Result<()>> {
         result.get().init_extras(0);
-        Ok(())
+        ready(Ok(()))
     }
 }
 

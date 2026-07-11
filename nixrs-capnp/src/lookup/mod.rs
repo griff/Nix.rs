@@ -160,6 +160,35 @@ where
     }
 }
 
+struct FnParamsCap<F> {
+    cap_type: u64,
+    f: F,
+}
+
+impl<F, C> ParamsCap for FnParamsCap<F>
+where
+    F: Fn(lookup_capnp::matcher::Reader) -> capnp::Result<Option<C>> + Clone + 'static,
+    C: FromClientHook,
+{
+    fn cap_type(&self) -> u64 {
+        self.cap_type
+    }
+
+    fn add_ref(&self) -> Box<dyn ParamsCap> {
+        Box::new(FnParamsCap {
+            cap_type: self.cap_type,
+            f: self.f.clone(),
+        })
+    }
+
+    fn make_cap(
+        &self,
+        params: lookup_capnp::matcher::Reader,
+    ) -> capnp::Result<Option<capnp::capability::Client>> {
+        Ok((self.f)(params)?.map(FromClientHook::cast_to))
+    }
+}
+
 #[derive(Default)]
 pub struct CapRegistry {
     caps: Vec<LookupParamsCap>,
@@ -169,6 +198,18 @@ impl CapRegistry {
     pub fn new() -> Self {
         Default::default()
     }
+
+    pub fn add_lookup_fn<F, C>(&mut self, f: F)
+    where
+        F: Fn(lookup_capnp::matcher::Reader) -> capnp::Result<Option<C>> + Clone + 'static,
+        C: HasTypeId + FromClientHook,
+    {
+        self.add_lookup(FnParamsCap {
+            cap_type: C::TYPE_ID,
+            f,
+        });
+    }
+
     pub fn add_lookup<P>(&mut self, lookup: P)
     where
         P: ParamsCap + 'static,
@@ -198,5 +239,22 @@ impl lookup_capnp::cap_lookup::Server for CapRegistry {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod unittests {
+    use capnp_rpc::new_client;
+
+    use crate::{capnp::lookup_capnp, lookup::CapRegistry};
+
+    #[test]
+    fn lslsl() {
+        let mut r = CapRegistry::new();
+        r.add_lookup_fn(|_| {
+            let r2 = CapRegistry::new();
+            let c2: lookup_capnp::cap_lookup::Client = new_client(r2);
+            Ok(Some(c2))
+        });
     }
 }

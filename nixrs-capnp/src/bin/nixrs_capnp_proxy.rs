@@ -4,12 +4,17 @@ use capnp_rpc::{new_client, new_future_client};
 use capnp_rpc_tokio::builder::RpcSystemBuilder;
 use capnp_rpc_tokio::serve::{make_client, serve};
 use clap::Parser;
-use nixrs::daemon::{MutexHandshakeStore, client::DaemonClient};
-use nixrs_capnp::{from_error, nix_daemon::HandshakeLoggedCapnpServer};
+use nixrs::daemon::client::DaemonClient;
+use nixrs_capnp::from_error;
+use nixrs_capnp::nix_daemon::LoggedCapnpServer;
+use taniwha_daemon_pool::DaemonClientBuilderExt as _;
 use tokio::net::UnixListener;
 use tokio::task::LocalSet;
-use tracing::{error, level_filters::LevelFilter};
-use tracing_subscriber::{EnvFilter, layer::SubscriberExt as _, util::SubscriberInitExt as _};
+use tracing::error;
+use tracing::level_filters::LevelFilter;
+use tracing_subscriber::EnvFilter;
+use tracing_subscriber::layer::SubscriberExt as _;
+use tracing_subscriber::util::SubscriberInitExt as _;
 
 /// Proxy from Cap'n Proto to Nix Daemon protocol.
 ///
@@ -80,12 +85,10 @@ async fn run_main(args: Args) {
     let client: nixrs_capnp::capnp::nix_daemon_capnp::logged_nix_daemon::Client =
         new_future_client(async move {
             let store = DaemonClient::builder()
-                .build_unix(socket)
-                .await
+                .build_unix_pooled(socket)
                 .map_err(from_error)?;
-            let store = MutexHandshakeStore::new(store);
 
-            let rpc_server = HandshakeLoggedCapnpServer::new(store);
+            let rpc_server = LoggedCapnpServer::new(store);
             let client: nixrs_capnp::capnp::nix_daemon_capnp::logged_nix_daemon::Client =
                 new_client(rpc_server);
             Ok(client)

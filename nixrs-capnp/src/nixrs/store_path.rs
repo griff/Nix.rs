@@ -12,17 +12,23 @@ use capnp_convert::{ReadFrom, ReadInto as _, SetFrom as _, SetInto};
 use capnp_rpc::{new_client, new_future_client};
 use futures::TryFutureExt as _;
 use futures::future::{select_all, try_join, try_join_all};
+use korio::{KorioInstrument, Span, korio_debug_span, korio_info_span};
 use nixrs::daemon::{UnkeyedValidPathInfo, ValidPathInfo};
 use nixrs::store_path::{StorePath, StorePathHash};
+use taniwha_log_korio::attrs::{
+    ATTR_MESSAGE, ATTR_NIX_STORE_PATH, ATTR_PROGRESS_DONE, ATTR_PROGRESS_EXPECTED,
+};
 use tokio::sync::watch;
 use tokio::task::spawn_local;
-use tracing::{debug, warn};
+use tracing::{Instrument, debug, info_span, warn};
+use tracing_indicatif::span_ext::IndicatifSpanExt;
 
 use crate::capnp::nix_daemon_capnp::nix_daemon;
 use crate::capnp::nix_types_capnp;
 use crate::capnp::nixrs_capnp::{
     lookup_params, remote_store_path, store_path_access, store_path_store,
 };
+use crate::io::ReportingByteStream;
 use crate::nixrs::DaemonNar;
 
 #[derive(Clone)]
@@ -207,8 +213,14 @@ impl RemoteStorePathSet {
             self.insert(store_path);
             while !pending.is_empty() {
                 let (res, _, mut new_pending) = select_all(pending).await;
+                debug!("Got response");
                 for reader in res?.get()?.get_references()? {
+                    debug!(
+                        "Parse store path {}",
+                        reader.get_store_path()?.get_name()?.to_str()?
+                    );
                     let access: RemoteStorePath = reader.read_into()?;
+                    debug!("Check store path {}", access.store_path);
                     if !self.contains(&access) {
                         new_pending.push(access.client.get_references_request().send().promise);
                         self.insert(access);
@@ -256,7 +268,7 @@ impl RemoteStorePathSet {
             }
         }
 
-        let mut sorted = Vec::with_capacity(self.len());
+        let mut sorted = Vec::with_capacity(self.0.len());
         while !roots.is_empty() {
             let n = roots.pop_first().unwrap();
             sorted.push(n.clone());
@@ -281,7 +293,7 @@ impl RemoteStorePathSet {
     }
 
     pub async fn copy_to(&self, receiver: &store_path_store::Client) -> capnp::Result<()> {
-        let mut res = Vec::with_capacity(self.len());
+        let mut res = Vec::with_capacity(self.0.len());
         for path in self.iter() {
             let mut req = receiver.add_request();
             req.get().init_path().set_from(path)?;
@@ -350,6 +362,7 @@ impl DaemonStorePathAccess {
             let store_path = self.store_path.clone();
 
             spawn_local(async move {
+                debug!("Requesting info for {}", store_path);
                 if let Err(err) = req.get().init_path().set_from(&*store_path) {
                     let _ = sender.send(Err(err));
                     return;
@@ -359,6 +372,7 @@ impl DaemonStorePathAccess {
                         warn!(%store_path, "Canceling info request because all receivers were dropped");
                     },
                     res = req.send().promise => {
+                        debug!("Got info for {}", store_path);
                         let value = res.and_then(|res| {
                             let r = res.get()?;
                             if r.has_info() {
@@ -371,7 +385,7 @@ impl DaemonStorePathAccess {
                         let _ = sender.send(value);
                     }
                 }
-            });
+            }.in_current_korio_span());
         }
     }
 
@@ -508,9 +522,15 @@ impl store_path_access::Server for DaemonStorePathAccess {
     ) -> capnp::Result<()> {
         let store = self.store.clone();
         debug!("Store path {} info", self.store_path);
+        let store_path = self.store_path.clone();
         self.with_info(move |info| {
+            debug!("Store path {} info parse", store_path);
             let b = result.get();
             let mut builder = b.init_info();
+            builder
+                .reborrow()
+                .init_store_path()
+                .set_from(store_path.as_ref())?;
             if let Some(deriver) = info.deriver.as_ref() {
                 let remote_store_path =
                     RemoteStorePath::daemon_path(store.clone(), deriver.clone());
@@ -540,6 +560,7 @@ impl store_path_access::Server for DaemonStorePathAccess {
             if let Some(ca) = info.ca.as_ref() {
                 builder.init_ca().set_from(ca)?;
             }
+            debug!("Store path {} info done", store_path);
             Ok(())
         })
         .await
@@ -618,8 +639,8 @@ impl store_path_store::Server for DaemonStorePathStore {
                 }
             }
             lookup_params::Which::ByHash(hash) => {
-                let store_hash = StorePathHash::try_from(hash?)
-                    .map_err(|err| CapError::failed(err.to_string()))?;
+                let store_hash = StorePathHash::from_slice(hash?)
+                    .map_err(|err| capnp::Error::failed(err.to_string()))?;
                 debug!("Lookup store hash {store_hash}");
                 let mut req = store.query_path_from_hash_part_request();
                 req.get().set_hash(&store_hash);
@@ -645,55 +666,137 @@ impl store_path_store::Server for DaemonStorePathStore {
         let remote_store_path: RemoteStorePath = rp.get_path()?.read_into()?;
         // ComputeFSClosure
         debug!("Compute closure of {}", remote_store_path.store_path);
+        let span = korio_debug_span!(
+            "ComputeClosure",
+            message = &format!("Compute closure of {}", remote_store_path.store_path)
+        );
         let mut closure = RemoteStorePathSet::new();
-        closure.insert_closure(remote_store_path).await?;
+        span.in_scope(|| {
+            eprintln!(
+                "Insert closure! {:?} {}",
+                Span::current().id(),
+                remote_store_path.store_path
+            );
+            closure.insert_closure(remote_store_path)
+        })
+        .korio_instrument(span.clone())
+        .await?;
+        eprintln!("After closure! {:?} {}", span.id(), closure.len());
 
         // Remove already valid
         debug!("Check validity of {} paths", closure.len());
-        let mut req = store.query_valid_paths_request();
-        let mut b = req.get();
-        b.reborrow()
-            .init_paths(closure.len() as u32)
-            .set_from(&closure)?;
-        b.set_substitute(rp.get_substitute());
-        let valid_res = req.send().promise.await?;
-        for v in valid_res.get()?.get_valid_set()? {
-            let store_path: StorePath = v.read_into()?;
-            closure.remove(&store_path);
-        }
+        let span = korio_debug_span!(
+            "CheckValidity",
+            message = &format!("Check validity of {} paths", closure.len())
+        );
+        let valid_res = span
+            .in_scope(|| -> capnp::Result<_> {
+                let mut req = store.query_valid_paths_request();
+                let mut b = req.get();
+                b.reborrow()
+                    .init_paths(closure.len() as u32)
+                    .set_from(&closure)?;
+                b.set_substitute(rp.get_substitute());
+                Ok(req.send().promise)
+            })?
+            .korio_instrument(span.clone())
+            .await?;
 
+        span.in_scope(|| -> capnp::Result<()> {
+            for v in valid_res.get()?.get_valid_set()? {
+                let store_path: StorePath = v.read_into()?;
+                closure.remove(&store_path);
+            }
+            Ok(())
+        })?;
         if closure.is_empty() {
             return Ok(());
         }
 
         // Toposort missing
         debug!("Topssort {} paths", closure.len());
-        let sorted = closure.toposort().await?;
+        let span = korio_debug_span!(
+            "TopSort",
+            message = &format!("Topssort {} paths", closure.len())
+        );
+        let sorted = closure.toposort().korio_instrument(span).await?;
 
         // AddMultipleToStore
-        debug!("AddMultipleToStore {} paths", closure.len());
-        let mut req = store.add_multiple_to_store_request();
-        let mut b = req.get();
-        b.set_count(sorted.len() as u16);
-        b.set_dont_check_sigs(rp.get_dont_check_sigs());
-        b.set_repair(rp.get_repair());
-        let res = req.send();
-        let stream = res.pipeline.get_stream();
+        let mut total_transfer = 0;
+        let copies_span = info_span!(
+            "CopyPaths",
+            message = format_args!("copying {} paths", sorted.len()),
+            progress.expected = sorted.len(),
+            progress.done = 0,
+            progress.running = 0,
+            progress.failed = 0,
+            transfer.expected = total_transfer,
+        );
+        let ctx = korio_info_span!(
+            "CopyPaths",
+            message = &format!("copying {} paths", sorted.len()),
+            progress.expected = &(sorted.len() as u64),
+            progress.done = &0u64,
+            progress.running = &0u64,
+            progress.failed = &0u64,
+            transfer.expected = &0u64,
+        );
+        debug!("copying {} paths", closure.len());
+        let (res, stream) = ctx.in_scope(|| {
+            let mut req = store.add_multiple_to_store_request();
+            let mut b = req.get();
+            b.set_count(sorted.len() as u16);
+            b.set_dont_check_sigs(rp.get_dont_check_sigs());
+            b.set_repair(rp.get_repair());
+            let res = req.send();
+            let stream = res.pipeline.get_stream();
+            (res, stream)
+        });
         let mut work = Vec::with_capacity(sorted.len());
         for item in sorted {
-            let info: ValidPathInfo = item
-                .client
-                .info_request()
-                .send()
-                .promise
+            let copy_span = tracing::info_span!(parent: &copies_span, "CopyPath",
+                message = format_args!("copying path {}", item.store_path),
+                {ATTR_NIX_STORE_PATH.as_str()} = %item.store_path,
+                {ATTR_PROGRESS_EXPECTED.as_str()} = tracing::field::Empty,
+                {ATTR_PROGRESS_DONE.as_str()} = tracing::field::Empty,
+                nix.narSize = tracing::field::Empty,
+            );
+            let span = korio_info_span!(parent: &ctx, "CopyPath",
+                { ATTR_NIX_STORE_PATH } = item.store_path.to_string(),
+                { ATTR_MESSAGE } = format!("copying path {}", item.store_path));
+            let info: ValidPathInfo = ctx
+                .in_scope(|| item.client.info_request().send().promise)
+                .korio_instrument(ctx.clone())
+                .instrument(copy_span.clone())
                 .await?
                 .get()?
                 .get_info()?
                 .read_into()?;
+            total_transfer += info.info.nar_size;
+            copies_span.pb_inc_length(info.info.nar_size);
+            copy_span.pb_set_length(info.info.nar_size);
+            copies_span.record(ATTR_PROGRESS_EXPECTED.as_str(), total_transfer);
+            tracing::record_all!(
+                copy_span,
+                nix.narSize = info.info.nar_size,
+                { ATTR_PROGRESS_EXPECTED.as_str() } = info.info.nar_size,
+                { ATTR_PROGRESS_DONE.as_str() } = 0u64,
+            );
+            korio::korio_record_all!(
+                span,
+                nix.narSize = info.info.nar_size,
+                { ATTR_PROGRESS_EXPECTED } = info.info.nar_size,
+                { ATTR_PROGRESS_DONE } = 0u64,
+            );
             let mut req = stream.add_request();
             req.get().init_info().set_from(&info)?;
             let res = req.send();
             let bs = res.pipeline.get_stream();
+            let copies2 = copies_span.clone();
+            let bs2 = ReportingByteStream::new(bs, span, copy_span, 0, move |written| {
+                copies2.pb_inc(written);
+            });
+            let bs2 = new_client(bs2);
             let mut write = item
                 .client
                 .nar_request()
@@ -701,10 +804,12 @@ impl store_path_store::Server for DaemonStorePathStore {
                 .pipeline
                 .get_nar()
                 .write_to_request();
-            write.get().set_stream(bs);
+            write.get().set_stream(bs2);
             work.push(try_join(res.promise, write.send().promise));
         }
-        try_join(res.promise, try_join_all(work)).await?;
+        try_join(res.promise, try_join_all(work))
+            .korio_instrument(ctx)
+            .await?;
         Ok(())
     }
 }

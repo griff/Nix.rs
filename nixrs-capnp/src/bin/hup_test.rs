@@ -1,5 +1,4 @@
 use std::fs::Permissions;
-use std::future::ready;
 use std::io;
 use std::num::ParseIntError;
 use std::os::fd::AsRawFd;
@@ -14,17 +13,16 @@ use capnp_rpc::new_client;
 use capnp_rpc_tokio::builder::RpcSystemBuilder;
 use capnp_rpc_tokio::client::ClientBuilder;
 use clap::Parser;
+use nixrs::daemon::BuildMode;
 use nixrs::daemon::HasTrustLevel;
-use nixrs::daemon::{
-    BuildMode, DaemonStore, FutureResultExt, HandshakeDaemonStore, LocalDaemonStore,
-};
 use nixrs::store_path::HasStoreDir;
 use nixrs::store_path::StoreDir;
 use nixrs_capnp::capnp::nix_daemon_capnp;
 use nixrs_capnp::capnp::nix_daemon_capnp::logged_nix_daemon;
-use nixrs_capnp::nix_daemon::HandshakeLoggedCapnpServer;
+use nixrs_capnp::nix_daemon::LoggedCapnpServer;
 use nixrs_capnp::nix_daemon::LoggedCapnpStore;
 use pin_project_lite::pin_project;
+use taniwha_daemon_unlogged::{LocalUnloggedDaemonStore, UnloggedDaemonStore};
 use tokio::io::{Interest, Ready};
 use tokio::sync::{mpsc, watch};
 use tokio::{
@@ -59,36 +57,23 @@ impl HasTrustLevel for SleepStore {
         nixrs::daemon::TrustLevel::Trusted
     }
 }
-impl HandshakeDaemonStore for SleepStore {
-    type Store = Self;
 
-    fn handshake(
-        self,
-    ) -> impl nixrs::daemon::ResultLog<Output = nixrs::daemon::DaemonResult<Self::Store>> {
-        ready(Ok(self)).empty_logs()
-    }
-}
-impl DaemonStore for SleepStore {
-    fn shutdown(
-        &mut self,
-    ) -> impl nixrs::daemon::ResultLog<Output = nixrs::daemon::DaemonResult<()>> + '_ {
+impl UnloggedDaemonStore for SleepStore {
+    async fn shutdown(&mut self) -> nixrs::daemon::DaemonResult<()> {
         info!("shutting down sleep store");
-        ready(Ok(())).empty_logs()
+        Ok(())
     }
 
-    fn build_paths<'a>(
+    async fn build_paths<'a>(
         &'a mut self,
         _drvs: &'a [nixrs::derived_path::DerivedPath],
         _mode: nixrs::daemon::BuildMode,
-    ) -> impl nixrs::daemon::ResultLog<Output = nixrs::daemon::DaemonResult<()>> + 'a {
+    ) -> nixrs::daemon::DaemonResult<()> {
         let duration = self.duration;
-        async move {
-            info!(?duration, "Sleeping build");
-            sleep(duration).await;
-            info!("Completed build");
-            Ok(())
-        }
-        .empty_logs()
+        info!(?duration, "Sleeping build");
+        sleep(duration).await;
+        info!("Completed build");
+        Ok(())
     }
 }
 
@@ -231,7 +216,7 @@ async fn run_server(listener: UnixListener, sleep: Duration) {
     });
     let reader = InterruptedReader::new(reader, signal_tx);
     let client: nix_daemon_capnp::logged_nix_daemon::Client =
-        new_client(HandshakeLoggedCapnpServer::new(SleepStore::new(sleep)));
+        new_client(LoggedCapnpServer::new(SleepStore::new(sleep)));
     let mut conn = RpcSystemBuilder::new()
         .bootstrap(client)
         .serve_connection(reader, writer);

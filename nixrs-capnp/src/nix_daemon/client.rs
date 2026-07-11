@@ -1,33 +1,27 @@
 use std::fmt;
-use std::future::ready;
 use std::pin::pin;
 
 use bytes::Bytes;
-use capnp::capability::{FromClientHook, Rc};
 use capnp_convert::{ReadInto as _, SetFrom as _};
 use capnp_rpc::new_client;
 use capnp_rpc_tokio::stream::{ByteStreamWrap, ByteStreamWriter, from_cap_error};
-use futures::channel::mpsc;
-use futures::stream::TryStreamExt;
-use futures::{SinkExt, TryFutureExt as _};
+use futures::{TryFutureExt as _, TryStreamExt as _};
 use nixrs::daemon::{
-    BuildMode, DaemonError, DaemonResult, DriveResult, FutureResultExt as _, HasTrustLevel,
-    LocalDaemonStore, LocalHandshakeDaemonStore, ResultLog, UnkeyedValidPathInfo,
+    BuildMode, DaemonError, DaemonResult, DriveResult, HasTrustLevel, UnkeyedValidPathInfo,
 };
 use nixrs::derived_path::DerivedPath;
-use nixrs::log::LogMessage;
 use nixrs::store_path::{HasStoreDir, StoreDir, StorePath, StorePathSet};
-use tokio::io::{AsyncWriteExt, BufReader, copy_buf, simplex};
+use taniwha_daemon_unlogged::LocalUnloggedDaemonStore;
+use tokio::io::{AsyncWriteExt as _, BufReader, copy_buf, simplex};
 
-use crate::capnp::nix_daemon_capnp::{self, has_store_dir};
-use crate::{DEFAULT_BUF_SIZE, from_error};
+use crate::{DEFAULT_BUF_SIZE, capnp::nix_daemon_capnp};
 
-pub struct CapnpStore {
+pub struct UnloggedCapnpStore {
     store_dir: StoreDir,
     store: nix_daemon_capnp::nix_daemon::Client,
 }
 
-impl CapnpStore {
+impl UnloggedCapnpStore {
     pub fn new(store: nix_daemon_capnp::nix_daemon::Client) -> Self {
         Self::with_store_dir(store, StoreDir::default())
     }
@@ -40,64 +34,62 @@ impl CapnpStore {
     }
 }
 
-impl fmt::Debug for CapnpStore {
+impl fmt::Debug for UnloggedCapnpStore {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("CapnpStore").finish()
+        f.debug_struct("UnloggedCapnpStore").finish()
     }
 }
 
-impl HasStoreDir for CapnpStore {
+#[forbid(clippy::missing_trait_methods)]
+impl HasStoreDir for UnloggedCapnpStore {
     fn store_dir(&self) -> &StoreDir {
         &self.store_dir
     }
 }
 
 #[forbid(clippy::missing_trait_methods)]
-impl HasTrustLevel for CapnpStore {
+impl HasTrustLevel for UnloggedCapnpStore {
     fn trust_level(&self) -> nixrs::daemon::TrustLevel {
         nixrs::daemon::TrustLevel::Trusted
     }
 }
 
-impl LocalHandshakeDaemonStore for CapnpStore {
-    type Store = Self;
-
-    fn handshake(self) -> impl ResultLog<Output = DaemonResult<Self::Store>> {
-        ready(Ok(self)).empty_logs()
+#[forbid(clippy::missing_trait_methods)]
+impl LocalUnloggedDaemonStore for UnloggedCapnpStore {
+    async fn ping(&mut self) -> DaemonResult<()> {
+        let req = self.store.ping_request();
+        req.send()
+            .promise
+            .await
+            .map(|_| ())
+            .map_err(DaemonError::custom)
     }
-}
 
-impl LocalDaemonStore for CapnpStore {
-    fn shutdown(&mut self) -> impl ResultLog<Output = DaemonResult<()>> + '_ {
-        async move {
-            let req = self.store.end_request();
-            req.send()
-                .promise
-                .await
-                .map(|_| ())
-                .map_err(DaemonError::custom)
-        }
-        .map_err(DaemonError::custom)
-        .empty_logs()
+    async fn shutdown(&mut self) -> DaemonResult<()> {
+        let req = self.store.end_request();
+        req.send()
+            .promise
+            .await
+            .map(|_| ())
+            .map_err(DaemonError::custom)
     }
 
     fn set_options<'a>(
         &'a mut self,
         options: &'a nixrs::daemon::ClientOptions,
-    ) -> impl ResultLog<Output = DaemonResult<()>> + 'a {
+    ) -> impl Future<Output = DaemonResult<()>> + 'a {
         (async move {
             let mut req = self.store.set_options_request();
             req.get().init_options().set_from(options)?;
             req.send().promise.await.map(|_| ())
         })
         .map_err(DaemonError::custom)
-        .empty_logs()
     }
 
     fn is_valid_path<'a>(
         &'a mut self,
         path: &'a nixrs::store_path::StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<bool>> + 'a {
+    ) -> impl Future<Output = DaemonResult<bool>> + 'a {
         (async move {
             let mut req = self.store.is_valid_path_request();
             req.get().init_path().set_from(path)?;
@@ -105,14 +97,13 @@ impl LocalDaemonStore for CapnpStore {
             resp.get().map(|r| r.get_valid())
         })
         .map_err(DaemonError::custom)
-        .empty_logs()
     }
 
     fn query_valid_paths<'a>(
         &'a mut self,
         paths: &'a StorePathSet,
         substitute: bool,
-    ) -> impl ResultLog<Output = DaemonResult<StorePathSet>> + 'a {
+    ) -> impl Future<Output = DaemonResult<StorePathSet>> + 'a {
         (async move {
             let mut req = self.store.query_valid_paths_request();
             let mut params = req.get();
@@ -124,13 +115,12 @@ impl LocalDaemonStore for CapnpStore {
             r.get_valid_set()?.read_into()
         })
         .map_err(DaemonError::custom)
-        .empty_logs()
     }
 
     fn query_path_info<'a>(
         &'a mut self,
         path: &'a StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<Option<UnkeyedValidPathInfo>>> + 'a {
+    ) -> impl Future<Output = DaemonResult<Option<UnkeyedValidPathInfo>>> + 'a {
         (async move {
             let mut req = self.store.query_path_info_request();
             req.get().init_path().set_from(path)?;
@@ -144,13 +134,12 @@ impl LocalDaemonStore for CapnpStore {
             }
         })
         .map_err(DaemonError::custom)
-        .empty_logs()
     }
 
     fn nar_from_path<'s>(
         &'s mut self,
         path: &'s StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<impl tokio::io::AsyncBufRead + use<>>> + 's {
+    ) -> impl Future<Output = DaemonResult<impl tokio::io::AsyncBufRead + use<>>> + 's {
         (async move {
             let (reader, writer) = simplex(DEFAULT_BUF_SIZE);
             let reader = BufReader::new(reader);
@@ -166,14 +155,13 @@ impl LocalDaemonStore for CapnpStore {
             Ok(stream) as capnp::Result<_>
         })
         .map_err(DaemonError::custom)
-        .empty_logs()
     }
 
     fn build_paths<'a>(
         &'a mut self,
         drvs: &'a [DerivedPath],
         mode: BuildMode,
-    ) -> impl ResultLog<Output = DaemonResult<()>> + 'a {
+    ) -> impl Future<Output = DaemonResult<()>> + 'a {
         (async move {
             let mut req = self.store.build_paths_request();
             let mut params = req.get();
@@ -185,14 +173,13 @@ impl LocalDaemonStore for CapnpStore {
             Ok(()) as capnp::Result<_>
         })
         .map_err(DaemonError::custom)
-        .empty_logs()
     }
 
     fn build_paths_with_results<'a>(
         &'a mut self,
         drvs: &'a [DerivedPath],
         mode: BuildMode,
-    ) -> impl ResultLog<Output = DaemonResult<Vec<nixrs::daemon::KeyedBuildResult>>> + 'a {
+    ) -> impl Future<Output = DaemonResult<Vec<nixrs::daemon::KeyedBuildResult>>> + 'a {
         (async move {
             let mut req = self.store.build_paths_with_results_request();
             let mut params = req.get();
@@ -203,14 +190,13 @@ impl LocalDaemonStore for CapnpStore {
             resp.get()?.get_results()?.read_into()
         })
         .map_err(DaemonError::custom)
-        .empty_logs()
     }
 
     fn build_derivation<'a>(
         &'a mut self,
         drv: &'a nixrs::derivation::BasicDerivation,
         mode: BuildMode,
-    ) -> impl ResultLog<Output = DaemonResult<nixrs::daemon::BuildResult>> + 'a {
+    ) -> impl Future<Output = DaemonResult<nixrs::daemon::BuildResult>> + 'a {
         (async move {
             let mut req = self.store.build_derivation_request();
             let mut params = req.get();
@@ -224,13 +210,12 @@ impl LocalDaemonStore for CapnpStore {
             resp.get()?.get_result()?.read_into()
         })
         .map_err(DaemonError::custom)
-        .empty_logs()
     }
 
     fn query_missing<'a>(
         &'a mut self,
         paths: &'a [DerivedPath],
-    ) -> impl ResultLog<Output = DaemonResult<nixrs::daemon::QueryMissingResult>> + 'a {
+    ) -> impl Future<Output = DaemonResult<nixrs::daemon::QueryMissingResult>> + 'a {
         (async move {
             let mut req = self.store.query_missing_request();
             let mut params = req.get();
@@ -240,7 +225,6 @@ impl LocalDaemonStore for CapnpStore {
             resp.get()?.get_missing()?.read_into()
         })
         .map_err(DaemonError::custom)
-        .empty_logs()
     }
 
     fn add_to_store_nar<'s, 'r, 'i, R>(
@@ -249,7 +233,7 @@ impl LocalDaemonStore for CapnpStore {
         mut source: R,
         repair: bool,
         dont_check_sigs: bool,
-    ) -> impl ResultLog<Output = DaemonResult<()>> + 'r
+    ) -> impl Future<Output = DaemonResult<()>> + 'r
     where
         R: tokio::io::AsyncBufRead + Unpin + 'r,
         's: 'r,
@@ -272,15 +256,14 @@ impl LocalDaemonStore for CapnpStore {
             Ok(()) as capnp::Result<()>
         })
         .map_err(DaemonError::custom)
-        .empty_logs()
     }
 
-    fn add_multiple_to_store<'s, 'i, 'r, S, R>(
+    async fn add_multiple_to_store<'s, 'i, 'r, S, R>(
         &'s mut self,
         repair: bool,
         dont_check_sigs: bool,
         stream: S,
-    ) -> impl ResultLog<Output = DaemonResult<()>> + 'r
+    ) -> DaemonResult<()>
     where
         S: futures::Stream<Item = Result<nixrs::daemon::AddToStoreItem<R>, DaemonError>> + 'i,
         R: tokio::io::AsyncBufRead + Unpin + 'i,
@@ -288,54 +271,48 @@ impl LocalDaemonStore for CapnpStore {
         'i: 'r,
     {
         let size = stream.size_hint().1.expect("Stream with size");
-        (async move {
-            let mut req = self.store.add_multiple_to_store_request();
-            let mut params = req.get();
-            params.set_repair(repair);
-            params.set_dont_check_sigs(dont_check_sigs);
-            params.set_count(size.try_into().map_err(DaemonError::custom)?);
-            let res = req.send();
-            let add_multiple = res.pipeline.get_stream();
-            let mut stream = pin!(stream);
-            while let Some(mut item) = stream.try_next().await? {
-                let mut add_req = add_multiple.add_request();
-                let params = add_req.get();
-                params
-                    .init_info()
-                    .set_from(&item.info)
-                    .map_err(DaemonError::custom)?;
-                let res = add_req.send();
-                let stream = res.pipeline.get_stream();
-                let mut writer = ByteStreamWriter::new(stream);
-                copy_buf(&mut item.reader, &mut writer).await?;
-                writer.shutdown().await?;
-                eprintln!("add_multiple_to_store waiting for add result");
-                res.promise.await.map_err(DaemonError::custom)?;
-            }
-            eprintln!("add_multiple_to_store waiting for result");
+        let mut req = self.store.add_multiple_to_store_request();
+        let mut params = req.get();
+        params.set_repair(repair);
+        params.set_dont_check_sigs(dont_check_sigs);
+        params.set_count(size.try_into().map_err(DaemonError::custom)?);
+        let res = req.send();
+        let add_multiple = res.pipeline.get_stream();
+        let mut stream = pin!(stream);
+        while let Some(mut item) = stream.try_next().await? {
+            let mut add_req = add_multiple.add_request();
+            let params = add_req.get();
+            params
+                .init_info()
+                .set_from(&item.info)
+                .map_err(DaemonError::custom)?;
+            let res = add_req.send();
+            let stream = res.pipeline.get_stream();
+            let mut writer = ByteStreamWriter::new(stream);
+            copy_buf(&mut item.reader, &mut writer).await?;
+            writer.shutdown().await?;
+            eprintln!("add_multiple_to_store waiting for add result");
             res.promise.await.map_err(DaemonError::custom)?;
-            eprintln!("add_multiple_to_store request done");
-            Ok(())
-        })
-        .empty_logs()
+        }
+        eprintln!("add_multiple_to_store waiting for result");
+        res.promise.await.map_err(DaemonError::custom)?;
+        eprintln!("add_multiple_to_store request done");
+        Ok(())
     }
 
-    fn query_all_valid_paths(
-        &mut self,
-    ) -> impl ResultLog<Output = DaemonResult<StorePathSet>> + '_ {
+    fn query_all_valid_paths(&mut self) -> impl Future<Output = DaemonResult<StorePathSet>> + '_ {
         (async move {
             let req = self.store.query_all_valid_paths_request();
             let resp = req.send().promise.await?;
             resp.get()?.get_paths()?.read_into()
         })
         .map_err(DaemonError::custom)
-        .empty_logs()
     }
 
     fn query_path_from_hash_part<'a>(
         &'a mut self,
         hash: &'a nixrs::store_path::StorePathHash,
-    ) -> impl ResultLog<Output = DaemonResult<Option<StorePath>>> + 'a {
+    ) -> impl Future<Output = DaemonResult<Option<StorePath>>> + 'a {
         (async move {
             let mut req = self.store.query_path_from_hash_part_request();
             let mut params = req.get();
@@ -350,13 +327,12 @@ impl LocalDaemonStore for CapnpStore {
             }
         })
         .map_err(DaemonError::custom)
-        .empty_logs()
     }
 
     fn add_temp_root<'a>(
         &'a mut self,
         path: &'a StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<()>> + 'a {
+    ) -> impl Future<Output = DaemonResult<()>> + 'a {
         (async move {
             let mut req = self.store.add_temp_root_request();
             req.get().init_path().set_from(path)?;
@@ -364,13 +340,12 @@ impl LocalDaemonStore for CapnpStore {
             Ok(()) as capnp::Result<_>
         })
         .map_err(DaemonError::custom)
-        .empty_logs()
     }
 
     fn add_indirect_root<'a>(
         &'a mut self,
         path: &'a nixrs::daemon::DaemonPath,
-    ) -> impl ResultLog<Output = DaemonResult<()>> + 'a {
+    ) -> impl Future<Output = DaemonResult<()>> + 'a {
         (async move {
             let mut req = self.store.add_indirect_root_request();
             let mut params = req.get();
@@ -379,14 +354,13 @@ impl LocalDaemonStore for CapnpStore {
             Ok(()) as capnp::Result<_>
         })
         .map_err(DaemonError::custom)
-        .empty_logs()
     }
 
     fn add_perm_root<'a>(
         &'a mut self,
         path: &'a StorePath,
         gc_root: &'a nixrs::daemon::DaemonPath,
-    ) -> impl ResultLog<Output = DaemonResult<nixrs::daemon::DaemonPath>> + 'a {
+    ) -> impl Future<Output = DaemonResult<nixrs::daemon::DaemonPath>> + 'a {
         (async move {
             let mut req = self.store.add_perm_root_request();
             let mut params = req.get();
@@ -397,449 +371,177 @@ impl LocalDaemonStore for CapnpStore {
             Ok(ret_path) as capnp::Result<_>
         })
         .map_err(DaemonError::custom)
-        .empty_logs()
-    }
-}
-
-pub struct LoggerStream {
-    sender: mpsc::Sender<LogMessage>,
-}
-impl LoggerStream {
-    pub fn new() -> (LoggerStream, mpsc::Receiver<LogMessage>) {
-        let (sender, receiver) = mpsc::channel(2);
-        (LoggerStream { sender }, receiver)
-    }
-}
-
-impl nix_daemon_capnp::logger::Server for LoggerStream {
-    async fn write(
-        self: Rc<Self>,
-        params: nix_daemon_capnp::logger::WriteParams,
-    ) -> capnp::Result<()> {
-        let msg = params.get()?.get_event()?.read_into()?;
-        self.sender.clone().send(msg).await.map_err(from_error)
-    }
-
-    async fn end(
-        self: Rc<Self>,
-        _: nix_daemon_capnp::logger::EndParams,
-        _: nix_daemon_capnp::logger::EndResults,
-    ) -> capnp::Result<()> {
-        self.sender.clone().disconnect();
-        Ok(())
-    }
-}
-
-pub struct LoggedCapnpStore {
-    store_dir: StoreDir,
-    store: nix_daemon_capnp::logged_nix_daemon::Client,
-}
-
-impl LoggedCapnpStore {
-    pub async fn load(store: nix_daemon_capnp::logged_nix_daemon::Client) -> capnp::Result<Self> {
-        let store_dir_res = store
-            .clone()
-            .cast_to::<has_store_dir::Client>()
-            .store_dir_request()
-            .send()
-            .promise
-            .await?;
-        let store_dir = StoreDir::new(store_dir_res.get()?.get_store_dir()?.to_string()?)
-            .map_err(|err| capnp::Error::failed(err.to_string()))?;
-        Ok(Self::with_store_dir(store, store_dir))
-    }
-    pub fn with_default(store: nix_daemon_capnp::logged_nix_daemon::Client) -> Self {
-        Self::with_store_dir(store, Default::default())
-    }
-
-    pub fn with_store_dir(
-        store: nix_daemon_capnp::logged_nix_daemon::Client,
-        store_dir: StoreDir,
-    ) -> Self {
-        Self { store, store_dir }
-    }
-}
-
-impl fmt::Debug for LoggedCapnpStore {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("LoggedCapnpStore").finish()
-    }
-}
-
-impl HasStoreDir for LoggedCapnpStore {
-    fn store_dir(&self) -> &StoreDir {
-        &self.store_dir
-    }
-}
-
-impl HasTrustLevel for LoggedCapnpStore {
-    fn trust_level(&self) -> nixrs::daemon::TrustLevel {
-        nixrs::daemon::TrustLevel::Trusted
-    }
-}
-
-impl LocalHandshakeDaemonStore for LoggedCapnpStore {
-    type Store = Self;
-
-    fn handshake(self) -> impl ResultLog<Output = DaemonResult<Self::Store>> {
-        (async move {
-            let (sender, receiver) = LoggerStream::new();
-            let mut req = self.store.capture_logs_request();
-            req.get().set_logger(new_client(sender));
-            Ok(async move {
-                eprintln!("Doing client handshake");
-                let capnp_store = req
-                    .send()
-                    .promise
-                    .await
-                    .map_err(DaemonError::custom)?
-                    .get()
-                    .map_err(DaemonError::custom)?
-                    .get_daemon()
-                    .map_err(DaemonError::custom)?;
-                let mut store = CapnpStore::new(capnp_store);
-                eprintln!("Shutting down client handshake");
-                let end_res = store.shutdown().await;
-                eprintln!("Sending client handshake result {end_res:?}");
-                end_res?;
-                Ok(self)
-            }
-            .with_logs(receiver))
-        })
-        .future_result()
-    }
-}
-
-macro_rules! make_request {
-    ($self:ident, |$store:ident| $($block:tt)*) => {
-        (async move {
-            let (sender, receiver) = LoggerStream::new();
-            let mut req = $self.store.capture_logs_request();
-            req.get().set_logger(new_client(sender));
-            Ok(async move {
-                let capnp_store = req.send().promise.await.map_err(DaemonError::custom)?
-                    .get().map_err(DaemonError::custom)?
-                    .get_daemon().map_err(DaemonError::custom)?;
-                let mut $store = CapnpStore::new(capnp_store);
-                let res = {
-                    $($block)*
-                };
-                let end_res = $store.shutdown().await;
-                let value = res.map_err(DaemonError::custom)?;
-                end_res?;
-                Ok(value)
-            }.with_logs(receiver))
-        })
-        .future_result()
-    };
-}
-
-#[forbid(clippy::missing_trait_methods)]
-impl LocalDaemonStore for LoggedCapnpStore {
-    fn set_options<'a>(
-        &'a mut self,
-        options: &'a nixrs::daemon::ClientOptions,
-    ) -> impl ResultLog<Output = DaemonResult<()>> + 'a {
-        make_request!(self, |store| store.set_options(options).await)
-    }
-
-    fn is_valid_path<'a>(
-        &'a mut self,
-        path: &'a nixrs::store_path::StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<bool>> + 'a {
-        make_request!(self, |store| store.is_valid_path(path).await)
-    }
-
-    fn query_valid_paths<'a>(
-        &'a mut self,
-        paths: &'a StorePathSet,
-        substitute: bool,
-    ) -> impl ResultLog<Output = DaemonResult<StorePathSet>> + 'a {
-        make_request!(self, |store| {
-            store.query_valid_paths(paths, substitute).await
-        })
-    }
-
-    fn query_path_info<'a>(
-        &'a mut self,
-        path: &'a StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<Option<UnkeyedValidPathInfo>>> + 'a {
-        make_request!(self, |store| store.query_path_info(path).await)
-    }
-
-    fn nar_from_path<'s>(
-        &'s mut self,
-        path: &'s StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<impl tokio::io::AsyncBufRead + use<>>> + 's {
-        make_request!(self, |store| store.nar_from_path(path).await)
-    }
-
-    fn build_paths<'a>(
-        &'a mut self,
-        drvs: &'a [DerivedPath],
-        mode: BuildMode,
-    ) -> impl ResultLog<Output = DaemonResult<()>> + 'a {
-        make_request!(self, |store| store.build_paths(drvs, mode).await)
-    }
-
-    fn build_paths_with_results<'a>(
-        &'a mut self,
-        drvs: &'a [DerivedPath],
-        mode: BuildMode,
-    ) -> impl ResultLog<Output = DaemonResult<Vec<nixrs::daemon::KeyedBuildResult>>> + 'a {
-        make_request!(self, |store| {
-            store.build_paths_with_results(drvs, mode).await
-        })
-    }
-
-    fn build_derivation<'a>(
-        &'a mut self,
-        drv: &'a nixrs::derivation::BasicDerivation,
-        mode: BuildMode,
-    ) -> impl ResultLog<Output = DaemonResult<nixrs::daemon::BuildResult>> + 'a {
-        make_request!(self, |store| store.build_derivation(drv, mode).await)
-    }
-
-    fn query_missing<'a>(
-        &'a mut self,
-        paths: &'a [DerivedPath],
-    ) -> impl ResultLog<Output = DaemonResult<nixrs::daemon::QueryMissingResult>> + 'a {
-        make_request!(self, |store| store.query_missing(paths).await)
-    }
-
-    fn add_to_store_nar<'s, 'r, 'i, R>(
-        &'s mut self,
-        info: &'i nixrs::daemon::ValidPathInfo,
-        source: R,
-        repair: bool,
-        dont_check_sigs: bool,
-    ) -> impl ResultLog<Output = DaemonResult<()>> + 'r
-    where
-        R: tokio::io::AsyncBufRead + Unpin + 'r,
-        's: 'r,
-        'i: 'r,
-    {
-        make_request!(self, |store| {
-            store
-                .add_to_store_nar(info, source, repair, dont_check_sigs)
-                .await
-        })
-    }
-
-    fn add_multiple_to_store<'s, 'i, 'r, S, R>(
-        &'s mut self,
-        repair: bool,
-        dont_check_sigs: bool,
-        stream: S,
-    ) -> impl ResultLog<Output = DaemonResult<()>> + 'r
-    where
-        S: futures::Stream<Item = Result<nixrs::daemon::AddToStoreItem<R>, DaemonError>> + 'i,
-        R: tokio::io::AsyncBufRead + Unpin + 'i,
-        's: 'r,
-        'i: 'r,
-    {
-        make_request!(self, |store| {
-            store
-                .add_multiple_to_store(repair, dont_check_sigs, stream)
-                .await
-        })
-    }
-
-    fn query_all_valid_paths(
-        &mut self,
-    ) -> impl ResultLog<Output = DaemonResult<StorePathSet>> + '_ {
-        make_request!(self, |store| store.query_all_valid_paths().await)
     }
 
     fn query_referrers<'a>(
         &'a mut self,
-        path: &'a StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<StorePathSet>> + 'a {
-        make_request!(self, |store| store.query_referrers(path).await)
+        _path: &'a StorePath,
+    ) -> impl Future<Output = DaemonResult<StorePathSet>> + 'a {
+        std::future::ready(Err(DaemonError::unimplemented(
+            nixrs::daemon::Operation::QueryReferrers,
+        )))
     }
 
     fn ensure_path<'a>(
         &'a mut self,
-        path: &'a StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<()>> + 'a {
-        make_request!(self, |store| store.ensure_path(path).await)
-    }
-
-    fn add_temp_root<'a>(
-        &'a mut self,
-        path: &'a StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<()>> + 'a {
-        make_request!(self, |store| store.add_temp_root(path).await)
-    }
-
-    fn add_indirect_root<'a>(
-        &'a mut self,
-        path: &'a nixrs::daemon::DaemonPath,
-    ) -> impl ResultLog<Output = DaemonResult<()>> + 'a {
-        make_request!(self, |store| store.add_indirect_root(path).await)
+        _path: &'a StorePath,
+    ) -> impl Future<Output = DaemonResult<()>> + 'a {
+        std::future::ready(Err(DaemonError::unimplemented(
+            nixrs::daemon::Operation::EnsurePath,
+        )))
     }
 
     fn find_roots(
         &mut self,
-    ) -> impl ResultLog<
+    ) -> impl Future<
         Output = DaemonResult<std::collections::BTreeMap<nixrs::daemon::DaemonPath, StorePath>>,
     > + '_ {
-        make_request!(self, |store| store.find_roots().await)
+        std::future::ready(Err(DaemonError::unimplemented(
+            nixrs::daemon::Operation::FindRoots,
+        )))
     }
 
     fn collect_garbage<'a>(
         &'a mut self,
-        action: nixrs::daemon::GCAction,
-        paths_to_delete: &'a StorePathSet,
-        ignore_liveness: bool,
-        max_freed: u64,
-    ) -> impl ResultLog<Output = DaemonResult<nixrs::daemon::CollectGarbageResponse>> + 'a {
-        make_request!(self, |store| {
-            store
-                .collect_garbage(action, paths_to_delete, ignore_liveness, max_freed)
-                .await
-        })
-    }
-
-    fn query_path_from_hash_part<'a>(
-        &'a mut self,
-        hash: &'a nixrs::store_path::StorePathHash,
-    ) -> impl ResultLog<Output = DaemonResult<Option<StorePath>>> + 'a {
-        make_request!(self, |store| {
-            store.query_path_from_hash_part(hash).await
-        })
+        _action: nixrs::daemon::GCAction,
+        _paths_to_delete: &'a StorePathSet,
+        _ignore_liveness: bool,
+        _max_freed: u64,
+    ) -> impl Future<Output = DaemonResult<nixrs::daemon::CollectGarbageResponse>> + 'a {
+        std::future::ready(Err(DaemonError::unimplemented(
+            nixrs::daemon::Operation::CollectGarbage,
+        )))
     }
 
     fn query_substitutable_paths<'a>(
         &'a mut self,
-        paths: &'a StorePathSet,
-    ) -> impl ResultLog<Output = DaemonResult<StorePathSet>> + 'a {
-        make_request!(self, |store| {
-            store.query_substitutable_paths(paths).await
-        })
+        _paths: &'a StorePathSet,
+    ) -> impl Future<Output = DaemonResult<StorePathSet>> + 'a {
+        std::future::ready(Err(DaemonError::unimplemented(
+            nixrs::daemon::Operation::QuerySubstitutablePaths,
+        )))
     }
 
     fn query_valid_derivers<'a>(
         &'a mut self,
-        path: &'a StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<StorePathSet>> + 'a {
-        make_request!(self, |store| store.query_valid_derivers(path).await)
+        _path: &'a StorePath,
+    ) -> impl Future<Output = DaemonResult<StorePathSet>> + 'a {
+        std::future::ready(Err(DaemonError::unimplemented(
+            nixrs::daemon::Operation::QueryValidDerivers,
+        )))
     }
 
-    fn optimise_store(&mut self) -> impl ResultLog<Output = DaemonResult<()>> + '_ {
-        make_request!(self, |store| store.optimise_store().await)
+    fn optimise_store(&mut self) -> impl Future<Output = DaemonResult<()>> + '_ {
+        std::future::ready(Err(DaemonError::unimplemented(
+            nixrs::daemon::Operation::OptimiseStore,
+        )))
     }
 
     fn verify_store(
         &mut self,
-        check_contents: bool,
-        repair: bool,
-    ) -> impl ResultLog<Output = DaemonResult<bool>> + '_ {
-        make_request!(self, |store| {
-            store.verify_store(check_contents, repair).await
-        })
+        _check_contents: bool,
+        _repair: bool,
+    ) -> impl Future<Output = DaemonResult<bool>> + '_ {
+        std::future::ready(Err(DaemonError::unimplemented(
+            nixrs::daemon::Operation::VerifyStore,
+        )))
     }
 
     fn add_signatures<'a>(
         &'a mut self,
-        path: &'a StorePath,
-        signatures: &'a [nixrs::signature::Signature],
-    ) -> impl ResultLog<Output = DaemonResult<()>> + 'a {
-        make_request!(self, |store| {
-            store.add_signatures(path, signatures).await
-        })
+        _path: &'a StorePath,
+        _signatures: &'a [nixrs::signature::Signature],
+    ) -> impl Future<Output = DaemonResult<()>> + 'a {
+        std::future::ready(Err(DaemonError::unimplemented(
+            nixrs::daemon::Operation::AddSignatures,
+        )))
     }
 
     fn query_derivation_output_map<'a>(
         &'a mut self,
-        path: &'a StorePath,
-    ) -> impl ResultLog<
+        _path: &'a StorePath,
+    ) -> impl Future<
         Output = DaemonResult<
             std::collections::BTreeMap<nixrs::derivation::OutputName, Option<StorePath>>,
         >,
     > + 'a {
-        make_request!(self, |store| {
-            store.query_derivation_output_map(path).await
-        })
+        std::future::ready(Err(DaemonError::unimplemented(
+            nixrs::daemon::Operation::QueryDerivationOutputMap,
+        )))
     }
 
     fn register_drv_output<'a>(
         &'a mut self,
-        realisation: &'a nixrs::realisation::Realisation,
-    ) -> impl ResultLog<Output = DaemonResult<()>> + 'a {
-        make_request!(self, |store| {
-            store.register_drv_output(realisation).await
-        })
+        _realisation: &'a nixrs::realisation::Realisation,
+    ) -> impl Future<Output = DaemonResult<()>> + 'a {
+        std::future::ready(Err(DaemonError::unimplemented(
+            nixrs::daemon::Operation::RegisterDrvOutput,
+        )))
     }
 
     fn query_realisation<'a>(
         &'a mut self,
-        output_id: &'a nixrs::realisation::DrvOutput,
-    ) -> impl ResultLog<Output = DaemonResult<Option<nixrs::realisation::Realisation>>> + 'a {
-        make_request!(self, |store| store.query_realisation(output_id).await)
+        _output_id: &'a nixrs::realisation::DrvOutput,
+    ) -> impl Future<Output = DaemonResult<Option<nixrs::realisation::Realisation>>> + 'a {
+        std::future::ready(Err(DaemonError::unimplemented(
+            nixrs::daemon::Operation::QueryRealisation,
+        )))
     }
 
     fn add_build_log<'s, 'r, 'p, R>(
         &'s mut self,
-        path: &'p StorePath,
-        source: R,
-    ) -> impl ResultLog<Output = DaemonResult<()>> + 'r
+        _path: &'p StorePath,
+        _source: R,
+    ) -> impl Future<Output = DaemonResult<()>> + 'r
     where
         R: tokio::io::AsyncBufRead + Unpin + 'r,
         's: 'r,
         'p: 'r,
     {
-        make_request!(self, |store| store.add_build_log(path, source).await)
+        std::future::ready(Err(DaemonError::unimplemented(
+            nixrs::daemon::Operation::AddBuildLog,
+        )))
     }
 
-    fn add_perm_root<'a>(
-        &'a mut self,
-        path: &'a StorePath,
-        gc_root: &'a nixrs::daemon::DaemonPath,
-    ) -> impl ResultLog<Output = DaemonResult<nixrs::daemon::DaemonPath>> + 'a {
-        make_request!(self, |store| store.add_perm_root(path, gc_root).await)
-    }
-
-    fn sync_with_gc(&mut self) -> impl ResultLog<Output = DaemonResult<()>> + '_ {
-        make_request!(self, |store| store.sync_with_gc().await)
+    fn sync_with_gc(&mut self) -> impl Future<Output = DaemonResult<()>> + '_ {
+        std::future::ready(Err(DaemonError::unimplemented(
+            nixrs::daemon::Operation::SyncWithGC,
+        )))
     }
 
     fn query_derivation_outputs<'a>(
         &'a mut self,
-        path: &'a StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<StorePathSet>> + 'a {
-        make_request!(self, |store| store.query_derivation_outputs(path).await)
+        _path: &'a StorePath,
+    ) -> impl Future<Output = DaemonResult<StorePathSet>> + 'a {
+        std::future::ready(Err(DaemonError::unimplemented(
+            nixrs::daemon::Operation::QueryDerivationOutputs,
+        )))
     }
 
     fn query_derivation_output_names<'a>(
         &'a mut self,
-        path: &'a StorePath,
-    ) -> impl ResultLog<
-        Output = DaemonResult<std::collections::BTreeSet<nixrs::derivation::OutputName>>,
-    > + 'a {
-        make_request!(self, |store| {
-            store.query_derivation_output_names(path).await
-        })
+        _path: &'a StorePath,
+    ) -> impl Future<Output = DaemonResult<std::collections::BTreeSet<nixrs::derivation::OutputName>>> + 'a
+    {
+        std::future::ready(Err(DaemonError::unimplemented(
+            nixrs::daemon::Operation::QueryDerivationOutputNames,
+        )))
     }
 
     fn add_ca_to_store<'a, 'r, R>(
         &'a mut self,
-        name: &'a str,
-        cam: nixrs::store_path::ContentAddressMethodAlgorithm,
-        refs: &'a StorePathSet,
-        repair: bool,
-        source: R,
-    ) -> impl ResultLog<Output = DaemonResult<nixrs::daemon::ValidPathInfo>> + 'r
+        _name: &'a str,
+        _cam: nixrs::store_path::ContentAddressMethodAlgorithm,
+        _refs: &'a StorePathSet,
+        _repair: bool,
+        _source: R,
+    ) -> impl Future<Output = DaemonResult<nixrs::daemon::ValidPathInfo>> + 'r
     where
         R: tokio::io::AsyncBufRead + Unpin + 'r,
         'a: 'r,
     {
-        make_request!(self, |store| {
-            store.add_ca_to_store(name, cam, refs, repair, source).await
-        })
-    }
-
-    fn shutdown(&mut self) -> impl ResultLog<Output = DaemonResult<()>> + '_ {
-        ready(Ok(())).empty_logs()
+        std::future::ready(Err(DaemonError::unimplemented(
+            nixrs::daemon::Operation::AddToStore,
+        )))
     }
 }

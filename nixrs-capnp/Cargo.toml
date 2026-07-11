@@ -31,24 +31,36 @@ bstr.workspace = true
 clap.workspace = true
 capnp.workspace = true
 capnp-convert.workspace = true
+capnp-futures.workspace = true
 capnp-rpc.workspace = true
 capnp-rpc-tokio.workspace = true
 futures.workspace = true
 serde = { workspace = true, features = ["derive"] }
 nixrs = { workspace = true, features = ["daemon"] }
+taniwha-daemon-pool.workspace = true
+taniwha-daemon-unlogged.workspace = true
+taniwha-log-korio.workspace = true
+korio.workspace = true
+korio-capnp.workspace = true
+korio-capture.workspace = true
 pin-project-lite.workspace = true
 tracing.workspace = true
+tracing-indicatif.workspace = true
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 mio = "1.0.4"
 camino = "1.2.1"
 
 [dependencies.tokio-util]
 workspace = true
-features = ["compat"]
+features = ["compat", "codec"]
 
 [dependencies.tokio]
 workspace = true
 features = ["io-util", "io-std", "macros", "fs", "signal", "time", "sync"]
+
+[dev-dependencies]
+rstest.workspace = true
+nixrs = { workspace = true, features = ["daemon", "test"] }
 
 [build-dependencies]
 capnpc.workspace = true

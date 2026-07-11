@@ -11,6 +11,9 @@ let
       nixrs-capnp = prev: {
         buildInputs = [ pkgs.capnproto ];
       };
+      korio-capnp = prev: {
+        buildInputs = [ pkgs.capnproto ];
+      };
       capnp-rpc-tokio = prev: {
         buildInputs = [ pkgs.capnproto ];
       };

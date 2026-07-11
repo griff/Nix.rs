@@ -1,5 +1,6 @@
 pub mod capnp;
 pub mod convert;
+pub mod io;
 pub mod lookup;
 pub mod nix_daemon;
 pub mod nixrs;
