@@ -279,6 +279,8 @@ in
         just
         cloc
         jujutsu
+        nil
+        nixd
       ]
       ++ lib.optionals stdenv.isDarwin [
         iconv
