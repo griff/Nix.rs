@@ -278,9 +278,11 @@ in
         nix-output-monitor
         just
         cloc
+        tokio-console
         jujutsu
         nil
         nixd
+        measureme
       ]
       ++ lib.optionals stdenv.isDarwin [
         iconv
