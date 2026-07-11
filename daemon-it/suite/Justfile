@@ -1,0 +1,6 @@
+build-all-nix:
+    nom build --file .. nix.all-nix.
+build-single TEST_NIX: build-all-nix
+test: (test-single "nix_2_3") (test-single "nix_2_24") (test-single "lix_2_93")
+test-single TEST *TEST_ARGS: build-all-nix
+    NIX_IMPL="{{`nix build --file .. nix.all-nix.all-nix`}}/run-config/{{TEST}}.json" cargo test -- {{TEST_ARGS}}
