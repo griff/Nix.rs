@@ -2571,8 +2571,6 @@ where
 
 #[cfg(test)]
 mod unittests {
-    use futures::StreamExt as _;
-
     use super::*;
 
     #[tokio::test]

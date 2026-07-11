@@ -268,6 +268,7 @@ fn nix_serialize_enum(variants: &[Variant<'_>]) -> TokenStream {
 fn nix_serialize_into(ty: &Type) -> TokenStream {
     quote_spanned! {
         ty.span() =>
+        #[allow(clippy::clone_on_copy)]
         {
             let other : #ty = <Self as Clone>::clone(self).into();
             writer.write_value(&other).await
@@ -278,6 +279,7 @@ fn nix_serialize_into(ty: &Type) -> TokenStream {
 fn nix_serialize_try_into(crate_path: &Path, ty: &Type) -> TokenStream {
     quote_spanned! {
         ty.span() =>
+        #[allow(clippy::clone_on_copy)]
         {
             use #crate_path::daemon::ser::Error;
             let other : #ty = <Self as Clone>::clone(self).try_into().map_err(Error::unsupported_data)?;
