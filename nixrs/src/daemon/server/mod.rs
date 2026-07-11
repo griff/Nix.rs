@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Debug;
 use std::ops::Deref;
-use std::pin::{Pin, pin};
+use std::pin::pin;
 
 use futures::future::TryFutureExt;
 use futures::{FutureExt, Stream, StreamExt as _};
@@ -21,18 +21,13 @@ use crate::daemon::wire::{
     CLIENT_MAGIC, FramedReader, IgnoredOne, SERVER_MAGIC, StderrReader, parse_add_multiple_to_store,
 };
 use crate::daemon::{
-    AddToStoreItem, CollectGarbageResponse, DaemonError, DaemonErrorKind, DaemonPath, DaemonResult,
-    DaemonResultExt, DaemonStore, GCAction, HandshakeDaemonStore, HasTrustLevel, NIX_VERSION,
-    Operation, PROTOCOL_VERSION, ProtocolVersion, ResultLog, TrustLevel, ValidPathInfo,
+    AddToStoreItem, DaemonError, DaemonErrorKind, DaemonResult, DaemonResultExt, DaemonStore,
+    HandshakeDaemonStore, NIX_VERSION, Operation, PROTOCOL_VERSION, ProtocolVersion, ResultLog,
+    TrustLevel, ValidPathInfo,
 };
-use crate::derivation::{BasicDerivation, OutputName};
-use crate::derived_path::DerivedPath;
 use crate::log::LogMessage;
-use crate::realisation::{DrvOutput, Realisation};
-use crate::signature::Signature;
-use crate::store_path::{
-    ContentAddressMethodAlgorithm, HasStoreDir, StorePath, StorePathHash, StorePathSet,
-};
+use crate::realisation::Realisation;
+use crate::store_path::{ContentAddressMethodAlgorithm, StorePath, StorePathSet};
 
 mod local;
 
@@ -204,377 +199,6 @@ where
     }
 }
 
-struct BoxedStore<S>(S);
-
-impl<S: HasStoreDir> HasStoreDir for BoxedStore<S> {
-    fn store_dir(&self) -> &crate::store_path::StoreDir {
-        self.0.store_dir()
-    }
-}
-
-#[forbid(clippy::missing_trait_methods)]
-impl<S> HasTrustLevel for BoxedStore<S>
-where
-    S: HasTrustLevel,
-{
-    fn trust_level(&self) -> TrustLevel {
-        self.0.trust_level()
-    }
-}
-
-#[forbid(clippy::missing_trait_methods)]
-impl<S> DaemonStore for BoxedStore<S>
-where
-    S: DaemonStore,
-{
-    fn set_options<'a>(
-        &'a mut self,
-        options: &'a super::ClientOptions,
-    ) -> impl ResultLog<Output = DaemonResult<()>> + Send + 'a {
-        Box::pin(self.0.set_options(options))
-    }
-
-    fn is_valid_path<'a>(
-        &'a mut self,
-        path: &'a StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<bool>> + Send + 'a {
-        let ret = Box::pin(self.0.is_valid_path(path));
-        trace!("IsValidPath Size {}", size_of_val(&ret));
-        ret
-    }
-
-    fn query_valid_paths<'a>(
-        &'a mut self,
-        paths: &'a crate::store_path::StorePathSet,
-        substitute: bool,
-    ) -> impl ResultLog<Output = DaemonResult<crate::store_path::StorePathSet>> + Send + 'a {
-        let ret = Box::pin(self.0.query_valid_paths(paths, substitute));
-        trace!("QueryValidPaths Size {}", size_of_val(&ret));
-        ret
-    }
-
-    fn query_path_info<'a>(
-        &'a mut self,
-        path: &'a StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<Option<super::UnkeyedValidPathInfo>>> + Send + 'a
-    {
-        let ret = Box::pin(self.0.query_path_info(path));
-        trace!("QueryPathInfo Size {}", size_of_val(&ret));
-        ret
-    }
-
-    fn nar_from_path<'s>(
-        &'s mut self,
-        path: &'s StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<impl AsyncBufRead + use<S>>> + Send + 's {
-        let ret = Box::pin(self.0.nar_from_path(path));
-        trace!("NarFromPath Size {}", size_of_val(&ret));
-        ret
-    }
-
-    fn build_paths<'a>(
-        &'a mut self,
-        paths: &'a [DerivedPath],
-        mode: super::BuildMode,
-    ) -> impl ResultLog<Output = DaemonResult<()>> + Send + 'a {
-        let ret = Box::pin(self.0.build_paths(paths, mode));
-        trace!("BuildPaths Size {}", size_of_val(&ret));
-        ret
-    }
-
-    fn build_derivation<'a>(
-        &'a mut self,
-        drv: &'a BasicDerivation,
-        mode: super::BuildMode,
-    ) -> impl ResultLog<Output = DaemonResult<super::BuildResult>> + Send + 'a {
-        let ret = Box::pin(self.0.build_derivation(drv, mode));
-        trace!("BuildDerivation Size {}", size_of_val(&ret));
-        ret
-    }
-
-    fn query_missing<'a>(
-        &'a mut self,
-        paths: &'a [DerivedPath],
-    ) -> impl ResultLog<Output = DaemonResult<super::QueryMissingResult>> + Send + 'a {
-        let ret = Box::pin(self.0.query_missing(paths));
-        trace!("QueryMissing Size {}", size_of_val(&ret));
-        ret
-    }
-
-    fn add_to_store_nar<'s, 'r, 'i, R>(
-        &'s mut self,
-        info: &'i ValidPathInfo,
-        source: R,
-        repair: bool,
-        dont_check_sigs: bool,
-    ) -> Pin<Box<dyn ResultLog<Output = DaemonResult<()>> + Send + 'r>>
-    where
-        R: AsyncBufRead + Send + Unpin + 'r,
-        's: 'r,
-        'i: 'r,
-    {
-        let ret = Box::pin(
-            self.0
-                .add_to_store_nar(info, source, repair, dont_check_sigs),
-        );
-        trace!("AddToStoreNar Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn add_multiple_to_store<'s, 'i, 'r, ST, STR>(
-        &'s mut self,
-        repair: bool,
-        dont_check_sigs: bool,
-        stream: ST,
-    ) -> Pin<Box<dyn ResultLog<Output = DaemonResult<()>> + Send + 'r>>
-    where
-        ST: Stream<Item = Result<AddToStoreItem<STR>, DaemonError>> + Send + 'i,
-        STR: AsyncBufRead + Send + Unpin + 'i,
-        's: 'r,
-        'i: 'r,
-    {
-        let ret = self
-            .0
-            .add_multiple_to_store(repair, dont_check_sigs, stream);
-        trace!("AddMultipleToStore Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn build_paths_with_results<'a>(
-        &'a mut self,
-        drvs: &'a [DerivedPath],
-        mode: super::BuildMode,
-    ) -> impl ResultLog<Output = DaemonResult<Vec<super::KeyedBuildResult>>> + Send + 'a {
-        let ret = Box::pin(self.0.build_paths_with_results(drvs, mode));
-        trace!("BuildPathsWithResults Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn query_all_valid_paths(
-        &mut self,
-    ) -> impl ResultLog<Output = DaemonResult<crate::store_path::StorePathSet>> + Send + '_ {
-        let ret = Box::pin(self.0.query_all_valid_paths());
-        trace!("QueryAllValidPaths Size {}", size_of_val(&ret));
-        ret
-    }
-
-    fn query_referrers<'a>(
-        &'a mut self,
-        path: &'a StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<BTreeSet<StorePath>>> + Send + 'a {
-        let ret = Box::pin(self.0.query_referrers(path));
-        trace!("QueryReferrers Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn ensure_path<'a>(
-        &'a mut self,
-        path: &'a StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<()>> + Send + 'a {
-        let ret = Box::pin(self.0.ensure_path(path));
-        trace!("EnsurePath Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn add_temp_root<'a>(
-        &'a mut self,
-        path: &'a StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<()>> + Send + 'a {
-        let ret = Box::pin(self.0.add_temp_root(path));
-        trace!("AddTempRoot Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn add_indirect_root<'a>(
-        &'a mut self,
-        path: &'a DaemonPath,
-    ) -> impl ResultLog<Output = DaemonResult<()>> + Send + 'a {
-        let ret = Box::pin(self.0.add_indirect_root(path));
-        trace!("AddIndirectRoot Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn find_roots(
-        &mut self,
-    ) -> impl ResultLog<Output = DaemonResult<BTreeMap<DaemonPath, StorePath>>> + Send + '_ {
-        let ret = Box::pin(self.0.find_roots());
-        trace!("FindRoots Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn collect_garbage<'a>(
-        &'a mut self,
-        action: GCAction,
-        paths_to_delete: &'a StorePathSet,
-        ignore_liveness: bool,
-        max_freed: u64,
-    ) -> impl ResultLog<Output = DaemonResult<CollectGarbageResponse>> + Send + 'a {
-        let ret =
-            Box::pin(
-                self.0
-                    .collect_garbage(action, paths_to_delete, ignore_liveness, max_freed),
-            );
-        trace!("CollectGarbage Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn query_path_from_hash_part<'a>(
-        &'a mut self,
-        hash: &'a StorePathHash,
-    ) -> impl ResultLog<Output = DaemonResult<Option<StorePath>>> + Send + 'a {
-        let ret = Box::pin(self.0.query_path_from_hash_part(hash));
-        trace!("QueryPathFromHashPart Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn query_substitutable_paths<'a>(
-        &'a mut self,
-        paths: &'a StorePathSet,
-    ) -> impl ResultLog<Output = DaemonResult<StorePathSet>> + Send + 'a {
-        let ret = Box::pin(self.0.query_substitutable_paths(paths));
-        trace!("QuerySubstitutablePaths Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn query_valid_derivers<'a>(
-        &'a mut self,
-        path: &'a StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<StorePathSet>> + Send + 'a {
-        let ret = Box::pin(self.0.query_valid_derivers(path));
-        trace!("QueryValidDerivers Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn optimise_store(&mut self) -> impl ResultLog<Output = DaemonResult<()>> + Send + '_ {
-        let ret = Box::pin(self.0.optimise_store());
-        trace!("OptimiseStore Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn verify_store(
-        &mut self,
-        check_contents: bool,
-        repair: bool,
-    ) -> impl ResultLog<Output = DaemonResult<bool>> + Send + '_ {
-        let ret = Box::pin(self.0.verify_store(check_contents, repair));
-        trace!("VerifyStore Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn add_signatures<'a>(
-        &'a mut self,
-        path: &'a StorePath,
-        signatures: &'a [Signature],
-    ) -> impl ResultLog<Output = DaemonResult<()>> + Send + 'a {
-        let ret = Box::pin(self.0.add_signatures(path, signatures));
-        trace!("AddSignatures Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn query_derivation_output_map<'a>(
-        &'a mut self,
-        path: &'a StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<BTreeMap<OutputName, Option<StorePath>>>> + Send + 'a
-    {
-        let ret = Box::pin(self.0.query_derivation_output_map(path));
-        trace!("QueryDerivationOutputMap Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn register_drv_output<'a>(
-        &'a mut self,
-        realisation: &'a Realisation,
-    ) -> impl ResultLog<Output = DaemonResult<()>> + Send + 'a {
-        let ret = Box::pin(self.0.register_drv_output(realisation));
-        trace!("RegisterDrvOutput Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn query_realisation<'a>(
-        &'a mut self,
-        output_id: &'a DrvOutput,
-    ) -> impl ResultLog<Output = DaemonResult<Option<Realisation>>> + Send + 'a {
-        let ret = Box::pin(self.0.query_realisation(output_id));
-        trace!("QueryRealisation Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn add_build_log<'s, 'r, 'p, R>(
-        &'s mut self,
-        path: &'p StorePath,
-        source: R,
-    ) -> Pin<Box<dyn ResultLog<Output = DaemonResult<()>> + Send + 'r>>
-    where
-        R: AsyncBufRead + Send + Unpin + 'r,
-        's: 'r,
-        'p: 'r,
-    {
-        let ret = self.0.add_build_log(path, source);
-        trace!("AddBuildLog Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn add_perm_root<'a>(
-        &'a mut self,
-        path: &'a StorePath,
-        gc_root: &'a DaemonPath,
-    ) -> impl ResultLog<Output = DaemonResult<DaemonPath>> + Send + 'a {
-        let ret = Box::pin(self.0.add_perm_root(path, gc_root));
-        trace!("AddPermRoot Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn sync_with_gc(&mut self) -> impl ResultLog<Output = DaemonResult<()>> + Send + '_ {
-        let ret = Box::pin(self.0.sync_with_gc());
-        trace!("SyncWithGC Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn query_derivation_outputs<'a>(
-        &'a mut self,
-        path: &'a StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<StorePathSet>> + Send + 'a {
-        let ret = Box::pin(self.0.query_derivation_outputs(path));
-        trace!("QueryDerivationOutputs Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn query_derivation_output_names<'a>(
-        &'a mut self,
-        path: &'a StorePath,
-    ) -> impl ResultLog<Output = DaemonResult<BTreeSet<OutputName>>> + Send + 'a {
-        let ret = Box::pin(self.0.query_derivation_output_names(path));
-        trace!(
-            "QueryDerivationOutputNames Size {}",
-            size_of_val(ret.deref())
-        );
-        ret
-    }
-
-    fn add_ca_to_store<'a, 'r, R>(
-        &'a mut self,
-        name: &'a str,
-        cam: ContentAddressMethodAlgorithm,
-        refs: &'a StorePathSet,
-        repair: bool,
-        source: R,
-    ) -> Pin<Box<dyn ResultLog<Output = DaemonResult<ValidPathInfo>> + Send + 'r>>
-    where
-        R: AsyncBufRead + Send + Unpin + 'r,
-        'a: 'r,
-    {
-        let ret = self.0.add_ca_to_store(name, cam, refs, repair, source);
-        trace!("AddToStore Size {}", size_of_val(ret.deref()));
-        ret
-    }
-
-    fn shutdown(&mut self) -> impl ResultLog<Output = DaemonResult<()>> + Send + '_ {
-        let ret = Box::pin(self.0.shutdown());
-        trace!("Shutdown Size {}", size_of_val(&ret));
-        ret
-    }
-}
-
 pub struct DaemonConnection<R, W> {
     store_trust: TrustLevel,
     reader: NixReader<BytesReader<R>>,
@@ -675,44 +299,48 @@ where
     }
 
     #[instrument(level = "debug", skip_all)]
-    pub async fn process_requests<'s, S>(&'s mut self, store: S) -> Result<(), DaemonError>
+    pub fn process_requests<'s, S>(
+        &'s mut self,
+        mut store: S,
+    ) -> impl Future<Output = Result<(), DaemonError>>
     where
         S: DaemonStore + 's,
     {
-        let mut store = BoxedStore(store);
-        loop {
-            trace!("server buffer is {:?}", self.reader.get_ref().filled());
-            let fut = self.reader.try_read_value::<Request>().boxed();
-            trace!("Request Size {}", size_of_val(fut.deref()));
-            let res = fut.await?;
-            if res.is_none() {
-                break;
-            }
-            let request = res.unwrap();
-            let op = request.operation();
-            let span = request.span();
-            async {
-                debug!("Server got operation {}", op);
-                let req = self.process_request(&mut store, request);
-                if let Err(mut err) = req.await {
-                    error!(error = ?err.source, recover=err.can_recover, "Error processing request");
-                    err.source = err.source.fill_operation(op);
-                    if err.can_recover {
-                        self.writer
-                            .write_value(&RawLogMessage::Error(err.source.into()))
-                            .await?;
-                    } else {
-                        return Err(err.source);
-                    }
+        async move {
+            loop {
+                trace!("server buffer is {:?}", self.reader.get_ref().filled());
+                let fut = self.reader.try_read_value::<Request>().boxed();
+                trace!("Request Size {}", size_of_val(fut.deref()));
+                let res = fut.await?;
+                if res.is_none() {
+                    break;
                 }
-                trace!("Server flush");
-                self.writer.flush().await?;
-                Ok(())
+                let request = res.unwrap();
+                let op = request.operation();
+                let span = request.span();
+                async {
+                    debug!("Server got operation {}", op);
+                    let req = self.process_request(&mut store, request);
+                    if let Err(mut err) = req.await {
+                        error!(error = ?err.source, recover=err.can_recover, "Error processing request");
+                        err.source = err.source.fill_operation(op);
+                        if err.can_recover {
+                            self.writer
+                                .write_value(&RawLogMessage::Error(err.source.into()))
+                                .await?;
+                        } else {
+                            return Err(err.source);
+                        }
+                    }
+                    trace!("Server flush");
+                    self.writer.flush().await?;
+                    Ok(())
+                }
+                .instrument(span).await?;
             }
-            .instrument(span).await?;
-        }
-        debug!("Server handled all requests");
-        store.shutdown().await
+            debug!("Server handled all requests");
+            store.shutdown().await
+        }.boxed()
     }
 
     fn add_ca_to_store<'s, 'p, 'r, NW, S>(

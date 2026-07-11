@@ -16,6 +16,7 @@ pub use version::{
 };
 
 cfg_daemon! {
+    mod boxed;
     pub mod client;
     mod fail_store;
     mod lazy;
@@ -29,6 +30,7 @@ cfg_daemon! {
     #[cfg(not(feature = "internal"))]
     pub(crate) mod wire;
 
+    pub use boxed::BoxedStore;
     pub use fail_store::FailStore;
     pub use lazy::{ready_connection, ready_local_connection, ReadyConnection, LazyDaemonConnection, LocalLazyDaemonConnection};
     pub use local::{LocalDaemonStore, LocalHandshakeDaemonStore};
