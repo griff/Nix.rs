@@ -8,6 +8,7 @@ members = [
     "nixrs-legacy",
     "nixrs-ssh-store",
     "cli/nix-build",
+    "examples/hanging",
     "examples/nixrs-nix-store",
     "examples/nix-docker-build",
     "daemon-it/suite",

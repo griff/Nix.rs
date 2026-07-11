@@ -1,0 +1,22 @@
+[package]
+name = "hanging"
+version = "0.1.0"
+authors = ["Brian Olsen <brian@maven-group.org>"]
+edition = "2024"
+
+[dependencies]
+bytes.workspace = true
+console-subscriber = "0.5.0"
+clicolors-control.workspace = true
+futures-util.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+nixrs = { workspace = true, features = ["daemon", "test", "internal", "io"] }
+
+[dependencies.tokio]
+workspace = true
+features = ["full", "tracing"]
+
+[lints]
+workspace = true
