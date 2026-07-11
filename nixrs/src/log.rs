@@ -734,36 +734,22 @@ impl ParsedResultType {
             }
             ParsedResultType::PostBuildLogLine(bytes) => vec![Field::String(bytes)],
             ParsedResultType::FetchStatus(bytes) => vec![Field::String(bytes)],
-            ParsedResultType::Unparsable {
-                result_type: _,
-                fields,
-            } => fields,
+            ParsedResultType::Unparsable { fields, .. } => fields,
         }
     }
 
     pub fn as_result_type(&self) -> ResultType {
         match self {
-            ParsedResultType::FileLinked { size: _, blocks: _ } => ResultType::FileLinked,
+            ParsedResultType::FileLinked { .. } => ResultType::FileLinked,
             ParsedResultType::BuildLogLine(_) => ResultType::BuildLogLine,
             ParsedResultType::UntrustedPath(_) => ResultType::UntrustedPath,
             ParsedResultType::CorruptedPath(_) => ResultType::CorruptedPath,
             ParsedResultType::SetPhase(_) => ResultType::SetPhase,
-            ParsedResultType::Progress {
-                done: _,
-                expected: _,
-                running: _,
-                failed: _,
-            } => ResultType::Progress,
-            ParsedResultType::SetExpected {
-                activity_type: _,
-                expected: _,
-            } => ResultType::SetExpected,
+            ParsedResultType::Progress { .. } => ResultType::Progress,
+            ParsedResultType::SetExpected { .. } => ResultType::SetExpected,
             ParsedResultType::PostBuildLogLine(_) => ResultType::PostBuildLogLine,
             ParsedResultType::FetchStatus(_) => ResultType::FetchStatus,
-            ParsedResultType::Unparsable {
-                result_type,
-                fields: _,
-            } => *result_type,
+            ParsedResultType::Unparsable { result_type, .. } => *result_type,
         }
     }
 }
