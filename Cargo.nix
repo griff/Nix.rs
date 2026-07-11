@@ -153,6 +153,16 @@ rec {
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
+    "taniwha-daemon-pool" = rec {
+      packageId = "taniwha-daemon-pool";
+      build = internal.buildRustCrateWithFeatures {
+        packageId = "taniwha-daemon-pool";
+      };
+
+      # Debug support which might change between releases.
+      # File a bug if you depend on any for non-debug work!
+      debug = internal.debugCrate { inherit packageId; };
+    };
     "taniwha-daemon-unlogged" = rec {
       packageId = "taniwha-daemon-unlogged";
       build = internal.buildRustCrateWithFeatures {
@@ -2258,6 +2268,56 @@ rec {
           "std" = [ "alloc" ];
         };
         resolvedDefaultFeatures = [ "alloc" "default" "std" ];
+      };
+      "deadpool" = rec {
+        crateName = "deadpool";
+        version = "0.13.1";
+        edition = "2024";
+        sha256 = "07ng99xibs08fxa91dyqw81y4a8hhccrn5g10517yd6d37hsg61y";
+        authors = [
+          "Michael P. Jung <michael.jung@terreon.de>"
+        ];
+        dependencies = [
+          {
+            name = "deadpool-runtime";
+            packageId = "deadpool-runtime";
+          }
+          {
+            name = "tokio";
+            packageId = "tokio";
+            features = [ "sync" ];
+          }
+        ];
+        devDependencies = [
+          {
+            name = "tokio";
+            packageId = "tokio";
+            features = [ "macros" "rt" "rt-multi-thread" "time" ];
+          }
+        ];
+        features = {
+          "default" = [ "managed" "unmanaged" ];
+          "rt_async-std_1" = [ "deadpool-runtime/async-std_1" ];
+          "rt_smol_2" = [ "deadpool-runtime/smol_2" ];
+          "rt_tokio_1" = [ "deadpool-runtime/tokio_1" ];
+          "serde" = [ "dep:serde" ];
+        };
+        resolvedDefaultFeatures = [ "default" "managed" "unmanaged" ];
+      };
+      "deadpool-runtime" = rec {
+        crateName = "deadpool-runtime";
+        version = "0.3.1";
+        edition = "2024";
+        sha256 = "1bibxhdq77r8kgs56xrgn8jp3rz4rv3kq2aiimxg72yxn4gzcmr6";
+        libName = "deadpool_runtime";
+        authors = [
+          "Michael P. Jung <michael.jung@terreon.de>"
+        ];
+        features = {
+          "async-std_1" = [ "dep:async-std_1" ];
+          "smol_2" = [ "dep:smol_2_async-io" "dep:smol_2_blocking" "dep:smol_2_futures-lite" ];
+          "tokio_1" = [ "dep:tokio_1" ];
+        };
       };
       "deranged" = rec {
         crateName = "deranged";
@@ -9742,7 +9802,7 @@ rec {
           }
           {
             name = "windows-sys";
-            packageId = "windows-sys 0.60.2";
+            packageId = "windows-sys 0.61.2";
             target = { target, features }: (target."windows" or false);
             features = [ "Win32_Foundation" "Win32_Networking_WinSock" "Win32_System_IO" "Win32_System_Threading" "Win32_System_WindowsProgramming" ];
           }
@@ -10022,6 +10082,43 @@ rec {
           }
         ];
 
+      };
+      "taniwha-daemon-pool" = rec {
+        crateName = "taniwha-daemon-pool";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./taniwha-daemon-pool; };
+        libName = "taniwha_daemon_pool";
+        dependencies = [
+          {
+            name = "deadpool";
+            packageId = "deadpool";
+          }
+          {
+            name = "futures-core";
+            packageId = "futures-core";
+          }
+          {
+            name = "futures-util";
+            packageId = "futures-util";
+          }
+          {
+            name = "nixrs";
+            packageId = "nixrs";
+          }
+          {
+            name = "taniwha-daemon-unlogged";
+            packageId = "taniwha-daemon-unlogged";
+          }
+          {
+            name = "tokio";
+            packageId = "tokio";
+          }
+        ];
+        features = {
+          "daemon-client-process" = [ "nixrs/daemon-client-process" ];
+        };
+        resolvedDefaultFeatures = [ "daemon-client-process" ];
       };
       "taniwha-daemon-unlogged" = rec {
         crateName = "taniwha-daemon-unlogged";
@@ -14010,7 +14107,7 @@ rec {
           "Win32_Web" = [ "Win32" ];
           "Win32_Web_InternetExplorer" = [ "Win32_Web" ];
         };
-        resolvedDefaultFeatures = [ "Win32" "Win32_Foundation" "Win32_Networking" "Win32_Networking_WinSock" "Win32_System" "Win32_System_Diagnostics" "Win32_System_Diagnostics_Debug" "Win32_System_IO" "Win32_System_Threading" "Win32_System_WindowsProgramming" "default" ];
+        resolvedDefaultFeatures = [ "Win32" "Win32_Foundation" "Win32_Networking" "Win32_Networking_WinSock" "Win32_System" "Win32_System_Diagnostics" "Win32_System_Diagnostics_Debug" "default" ];
       };
       "windows-sys 0.61.2" = rec {
         crateName = "windows-sys";

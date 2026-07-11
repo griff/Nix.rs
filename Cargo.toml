@@ -12,6 +12,7 @@ members = [
     "daemon-it/suite",
     "daemon-it/capnp",
     "daemon-it/unlogged",
+    "taniwha-daemon-pool",
     "taniwha-daemon-unlogged",
     "taniwha-io",
     "taniwha-log-korio",
@@ -57,9 +58,11 @@ clap-verbosity-flag = { version = "3.0.4", default-features = false, features = 
 compress-tools = "0.14.3"
 criterion = { version = "0.5", features = ["html_reports"] }
 data-encoding = "2.6.0"
+deadpool = "0.13"
 derive_more = { version = "2.0.1", features = ["display"] }
 enum-bitset = "0.2.2"
 futures = "0.3.31"
+futures-core = "0.3.31"
 futures-channel = "0.3.31"
 futures-util = "0.3.31"
 hex = "0.4.3"

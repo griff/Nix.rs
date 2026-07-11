@@ -1,0 +1,18 @@
+[package]
+name = "taniwha-daemon-pool"
+edition = "2024"
+version.workspace = true
+
+[features]
+daemon-client-process = ["nixrs/daemon-client-process"]
+
+[dependencies]
+nixrs.workspace = true
+taniwha-daemon-unlogged.workspace = true
+deadpool.workspace = true
+futures-core.workspace = true
+futures-util.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true
