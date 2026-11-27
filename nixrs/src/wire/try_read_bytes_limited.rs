@@ -105,11 +105,10 @@ impl TryReadBytesLimited {
 
 #[cfg(test)]
 mod unittests {
-    use std::time::Duration;
 
     use hex_literal::hex;
     use taniwha_io::BytesReader;
-    use tokio_test::io::Builder;
+    use taniwha_test_io::Builder;
 
     use super::TryReadBytesLimited;
 
@@ -117,7 +116,7 @@ mod unittests {
     async fn test_try_read_bytes_missing_padding() {
         let mock = Builder::new()
             .read(&hex!("0200 0000 0000 0000"))
-            .wait(Duration::ZERO)
+            .block_read(1)
             .read(&hex!("1234"))
             .build();
         let mut reader = BytesReader::new(mock);

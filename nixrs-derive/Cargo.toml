@@ -32,6 +32,7 @@ features = [
 ]
 
 [dev-dependencies]
+taniwha-test-io.workspace = true
 hex-literal.workspace = true
 pretty_assertions.workspace = true
 rstest.workspace = true

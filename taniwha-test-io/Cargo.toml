@@ -1,0 +1,22 @@
+[package]
+name = "taniwha-test-io"
+description = "Mock for testing tokio async I/O"
+version = "0.1.0"
+license = "MIT"
+edition = "2024"
+rust-version.workspace = true
+
+[dependencies]
+futures-util.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "time", "test-util"] }
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+proptest.workspace = true
+rstest.workspace = true
+test-log.workspace = true
+test-strategy.workspace = true
+tokio = { workspace = true, features = ["full"] }
+
+[lints]
+workspace = true

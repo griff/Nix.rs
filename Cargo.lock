@@ -2098,6 +2098,7 @@ dependencies = [
  "smallvec",
  "smol_str",
  "taniwha-io",
+ "taniwha-test-io",
  "tempfile",
  "test-log",
  "test-strategy",
@@ -2178,6 +2179,7 @@ dependencies = [
  "quote",
  "rstest",
  "syn 2.0.104",
+ "taniwha-test-io",
  "tokio",
  "tokio-test",
  "tracing",
@@ -2194,8 +2196,8 @@ dependencies = [
  "num_enum",
  "pretty_assertions",
  "rstest",
+ "taniwha-test-io",
  "tokio",
- "tokio-test",
  "tracing",
  "trybuild",
 ]
@@ -2259,11 +2261,11 @@ dependencies = [
  "proptest-derive",
  "rstest",
  "serial_test",
+ "taniwha-test-io",
  "tempfile",
  "thrussh",
  "thrussh-keys",
  "tokio",
- "tokio-test",
  "tokio-util",
  "tracing",
 ]
@@ -3474,9 +3476,9 @@ dependencies = [
  "hex-literal",
  "pin-project-lite",
  "smallvec",
+ "taniwha-test-io",
  "test-log",
  "tokio",
- "tokio-test",
  "tracing",
 ]
 
@@ -3499,6 +3501,19 @@ dependencies = [
  "test-strategy",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "taniwha-test-io"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "pretty_assertions",
+ "proptest",
+ "rstest",
+ "test-log",
+ "test-strategy",
+ "tokio",
 ]
 
 [[package]]
@@ -3802,12 +3817,10 @@ dependencies = [
 
 [[package]]
 name = "tokio-test"
-version = "0.4.4"
+version = "0.4.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2468baabc3311435b55dd935f702f42cd1b8abb7e754fb7dfb16bd36aa88f9f7"
+checksum = "12bc5db7778a8e08ee255090861e0e7aac55e784300077e7ed293c7be36168b2"
 dependencies = [
- "async-stream",
- "bytes",
  "futures-core",
  "tokio",
  "tokio-stream",

@@ -798,13 +798,12 @@ where
 #[cfg(test)]
 mod unittests {
     use std::io;
-    use std::time::Duration;
 
     use bytes::{BufMut as _, Bytes, BytesMut};
     use rstest::rstest;
     use taniwha_io::BytesReader;
+    use taniwha_test_io::Builder;
     use tokio::io::{AsyncReadExt, BufReader};
-    use tokio_test::io::Builder;
     use tracing::trace;
 
     use crate::test::archive::test_data::*;
@@ -854,12 +853,12 @@ mod unittests {
         let mock = {
             let mut b = Builder::new();
             for c in read_content.chunks(chunk_size) {
-                b.read(c);
-                b.wait(Duration::from_secs(0));
+                b = b.block_read(1).read(c);
             }
             if let Err(err) = postfix {
-                b.wait(Duration::from_secs(0));
-                b.read_error(io::Error::new(err, "unexpected read"));
+                b = b
+                    .block_read(1)
+                    .read_error(io::Error::new(err, "unexpected read"));
             }
             b.build()
         };
@@ -928,12 +927,12 @@ mod unittests {
         let mock = {
             let mut b = Builder::new();
             for c in read_content.chunks(chunk_size) {
-                b.read(c);
-                b.wait(Duration::from_secs(0));
+                b = b.block_read(1).read(c);
             }
             if let Err(err) = postfix {
-                b.wait(Duration::from_secs(0));
-                b.read_error(io::Error::new(err, "unexpected read"));
+                b = b
+                    .block_read(1)
+                    .read_error(io::Error::new(err, "unexpected read"));
             }
             b.build()
         };
@@ -972,14 +971,14 @@ mod unittests {
 
 #[cfg(test)]
 mod proptests {
-    use std::time::{Duration, Instant};
+    use std::time::Instant;
 
     use bytes::{BufMut as _, Bytes, BytesMut};
     use proptest::prelude::{TestCaseError, any};
     use proptest::proptest;
     use taniwha_io::BytesReader;
+    use taniwha_test_io::Builder;
     use tokio::io::{AsyncReadExt as _, BufReader};
-    use tokio_test::io::Builder;
     use tracing::{info, trace};
 
     use crate::test::arbitrary::archive::arb_nar_contents;
@@ -1007,8 +1006,7 @@ mod proptests {
                 let mut b = Builder::new();
                 let chunk_size = chunk_size.index(read_content.len()) + 1;
                 for c in read_content.chunks(chunk_size) {
-                    b.read(c);
-                    b.wait(Duration::from_secs(0));
+                    b = b.block_read(1).read(c);
                 }
                 let mock = b.build();
                 let mut buf_read = BufReader::new(mock);
@@ -1054,8 +1052,7 @@ mod proptests {
                 let mut b = Builder::new();
                 let chunk_size = chunk_size.index(read_content.len()) + 1;
                 for c in read_content.chunks(chunk_size) {
-                    b.read(c);
-                    b.wait(Duration::from_secs(0));
+                    b = b.block_read(1).read(c);
                 }
                 let mock = b.build();
                 let mut buf_read = BytesReader::new(mock);

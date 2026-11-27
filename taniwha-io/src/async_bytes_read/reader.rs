@@ -217,11 +217,10 @@ where
 
 #[cfg(test)]
 mod unittests {
-    use std::time::Duration;
 
     use hex_literal::hex;
+    use taniwha_test_io::Builder;
     use tokio::io::AsyncReadExt as _;
-    use tokio_test::io::Builder;
 
     use crate::{AsyncBytesReadExt as _, BytesReader};
 
@@ -229,9 +228,9 @@ mod unittests {
     async fn test_read_twice() {
         let mock = Builder::new()
             .read(&hex!("0100 0000"))
-            .wait(Duration::ZERO)
+            .block_read(1)
             .read(&hex!("0000 0000 0123 4567 89AB CDEF"))
-            .wait(Duration::ZERO)
+            .block_read(1)
             .read(&hex!("0100 0000"))
             .build();
         let mut reader = BytesReader::new(mock);
@@ -256,7 +255,7 @@ mod unittests {
     async fn test_force_fill() {
         let mock = Builder::new()
             .read(&hex!("0100"))
-            .wait(Duration::ZERO)
+            .block_read(1)
             .read(&hex!("0000 0000 0000"))
             .build();
         let mut reader = BytesReader::new(mock);

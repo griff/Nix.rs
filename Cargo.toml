@@ -18,6 +18,7 @@ members = [
     "taniwha-daemon-unlogged",
     "taniwha-io",
     "taniwha-log-korio",
+    "taniwha-test-io",
 ]
 package.version = "0.1.0"
 metadata.crane.name = "nixrs-workspace"
@@ -33,6 +34,7 @@ taniwha-daemon-pool.path = "./taniwha-daemon-pool"
 taniwha-daemon-unlogged.path = "./taniwha-daemon-unlogged"
 taniwha-io.path = "./taniwha-io"
 taniwha-log-korio.path = "./taniwha-log-korio"
+taniwha-test-io.path = "./taniwha-test-io"
 
 # Others
 async-stream = "0.3.6"

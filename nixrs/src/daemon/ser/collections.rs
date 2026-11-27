@@ -88,8 +88,8 @@ mod unittests {
 
     use hex_literal::hex;
     use rstest::rstest;
+    use taniwha_test_io::Builder;
     use tokio::io::AsyncWriteExt as _;
-    use tokio_test::io::Builder;
 
     use crate::daemon::ser::{NixSerialize, NixWrite, NixWriter};
 

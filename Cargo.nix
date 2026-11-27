@@ -213,6 +213,16 @@ rec {
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
+    "taniwha-test-io" = rec {
+      packageId = "taniwha-test-io";
+      build = internal.buildRustCrateWithFeatures {
+        packageId = "taniwha-test-io";
+      };
+
+      # Debug support which might change between releases.
+      # File a bug if you depend on any for non-debug work!
+      debug = internal.debugCrate { inherit packageId; };
+    };
   };
 
 
@@ -6815,6 +6825,10 @@ rec {
             packageId = "rstest_reuse";
           }
           {
+            name = "taniwha-test-io";
+            packageId = "taniwha-test-io";
+          }
+          {
             name = "tempfile";
             packageId = "tempfile";
           }
@@ -7143,6 +7157,10 @@ rec {
             packageId = "rstest";
           }
           {
+            name = "taniwha-test-io";
+            packageId = "taniwha-test-io";
+          }
+          {
             name = "tokio";
             packageId = "tokio";
             features = [ "io-util" "macros" ];
@@ -7201,13 +7219,13 @@ rec {
             packageId = "rstest";
           }
           {
+            name = "taniwha-test-io";
+            packageId = "taniwha-test-io";
+          }
+          {
             name = "tokio";
             packageId = "tokio";
             features = [ "io-util" "macros" ];
-          }
-          {
-            name = "tokio-test";
-            packageId = "tokio-test";
           }
           {
             name = "tracing";
@@ -7500,12 +7518,12 @@ rec {
             packageId = "serial_test";
           }
           {
-            name = "tempfile";
-            packageId = "tempfile";
+            name = "taniwha-test-io";
+            packageId = "taniwha-test-io";
           }
           {
-            name = "tokio-test";
-            packageId = "tokio-test";
+            name = "tempfile";
+            packageId = "tempfile";
           }
         ];
         features = {
@@ -11422,6 +11440,10 @@ rec {
             packageId = "hex-literal";
           }
           {
+            name = "taniwha-test-io";
+            packageId = "taniwha-test-io";
+          }
+          {
             name = "test-log";
             packageId = "test-log";
           }
@@ -11429,10 +11451,6 @@ rec {
             name = "tokio";
             packageId = "tokio";
             features = [ "io-util" "macros" "rt" ];
-          }
-          {
-            name = "tokio-test";
-            packageId = "tokio-test";
           }
         ];
 
@@ -11515,6 +11533,52 @@ rec {
         features = {
         };
         resolvedDefaultFeatures = [ "internal-logs" ];
+      };
+      "taniwha-test-io" = rec {
+        crateName = "taniwha-test-io";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./taniwha-test-io; };
+        libName = "taniwha_test_io";
+        dependencies = [
+          {
+            name = "futures-util";
+            packageId = "futures-util";
+          }
+          {
+            name = "tokio";
+            packageId = "tokio";
+            features = [ "rt" "sync" "time" "test-util" ];
+          }
+        ];
+        devDependencies = [
+          {
+            name = "pretty_assertions";
+            packageId = "pretty_assertions";
+          }
+          {
+            name = "proptest";
+            packageId = "proptest";
+          }
+          {
+            name = "rstest";
+            packageId = "rstest";
+          }
+          {
+            name = "test-log";
+            packageId = "test-log";
+          }
+          {
+            name = "test-strategy";
+            packageId = "test-strategy";
+          }
+          {
+            name = "tokio";
+            packageId = "tokio";
+            features = [ "full" ];
+          }
+        ];
+
       };
       "tap" = rec {
         crateName = "tap";
@@ -12509,22 +12573,14 @@ rec {
       };
       "tokio-test" = rec {
         crateName = "tokio-test";
-        version = "0.4.4";
+        version = "0.4.6";
         edition = "2021";
-        sha256 = "1xzri2m3dg8nzdyznm77nymvil9cyh1gfdfrbnska51iqfmvls14";
+        sha256 = "1ck8c7ipng19xpkpf01hhkkmbb3s1qg8d42h4pp0i3lafyvmvg0j";
         libName = "tokio_test";
         authors = [
           "Tokio Contributors <team@tokio.rs>"
         ];
         dependencies = [
-          {
-            name = "async-stream";
-            packageId = "async-stream";
-          }
-          {
-            name = "bytes";
-            packageId = "bytes";
-          }
           {
             name = "futures-core";
             packageId = "futures-core";

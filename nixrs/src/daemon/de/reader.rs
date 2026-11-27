@@ -202,15 +202,14 @@ impl<R: AsyncBytesRead> AsyncBytesRead for NixReader<R> {
 mod unittests {
     #[cfg(feature = "daemon")]
     use std::collections::BTreeSet;
-    use std::time::Duration;
 
     use hex_literal::hex;
     use rstest::rstest;
     use taniwha_io::BytesReader;
+    use taniwha_test_io::Builder;
     use tokio::io::AsyncReadExt as _;
     #[cfg(feature = "daemon")]
     use tokio::io::{AsyncWriteExt as _, simplex};
-    use tokio_test::io::Builder;
 
     use super::*;
     use crate::daemon::de::NixRead;
@@ -254,9 +253,9 @@ mod unittests {
     async fn test_read_u64_partial() {
         let mock = Builder::new()
             .read(&hex!("0100 0000"))
-            .wait(Duration::ZERO)
+            .block_read(1)
             .read(&hex!("0000 0000 0123 4567 89AB CDEF"))
-            .wait(Duration::ZERO)
+            .block_read(1)
             .read(&hex!("0100 0000"))
             .build();
         let mut reader = NixReader::new(mock);
@@ -303,7 +302,7 @@ mod unittests {
     async fn test_try_read_u64_eof2() {
         let mock = Builder::new()
             .read(&hex!("0100"))
-            .wait(Duration::ZERO)
+            .block_read(1)
             .read(&hex!("0000 0000"))
             .build();
         let mut reader = NixReader::new(mock);
@@ -356,7 +355,7 @@ mod unittests {
     async fn test_try_read_bytes_missing_data() {
         let mock = Builder::new()
             .read(&hex!("0500"))
-            .wait(Duration::ZERO)
+            .block_read(1)
             .read(&hex!("0000 0000"))
             .build();
         let mut reader = NixReader::new(mock);
@@ -371,7 +370,7 @@ mod unittests {
     async fn test_try_read_bytes_missing_padding() {
         let mock = Builder::new()
             .read(&hex!("0200 0000 0000 0000"))
-            .wait(Duration::ZERO)
+            .block_read(1)
             .read(&hex!("1234"))
             .build();
         let mut reader = NixReader::new(mock);
@@ -386,7 +385,7 @@ mod unittests {
     async fn test_read_bytes_bad_padding() {
         let mock = Builder::new()
             .read(&hex!("0200 0000 0000 0000"))
-            .wait(Duration::ZERO)
+            .block_read(1)
             .read(&hex!("1234 0100 0000 0000"))
             .build();
         let mut reader = NixReader::new(mock);

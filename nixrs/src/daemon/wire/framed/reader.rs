@@ -178,8 +178,8 @@ where
 mod unittests {
     use hex_literal::hex;
     use taniwha_io::BytesReader;
+    use taniwha_test_io::Builder;
     use tokio::io::AsyncReadExt as _;
-    use tokio_test::io::Builder;
 
     use super::*;
 

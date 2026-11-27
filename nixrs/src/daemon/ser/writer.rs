@@ -342,12 +342,12 @@ where
 
 #[cfg(test)]
 mod unittests {
-    use std::{io::Cursor, time::Duration};
+    use std::io::Cursor;
 
     use hex_literal::hex;
     use rstest::rstest;
+    use taniwha_test_io::Builder;
     use tokio::io::AsyncWriteExt as _;
-    use tokio_test::io::Builder;
 
     use crate::daemon::ser::{NixWrite, NixWriterBuilder};
 
@@ -449,8 +449,7 @@ mod unittests {
     ) {
         let mut builder = Builder::new();
         for chunk in buf.chunks(chunks_size) {
-            builder.write(chunk);
-            builder.wait(Duration::ZERO);
+            builder = builder.block_write(1).write(chunk);
         }
         let mock = builder.build();
         let mut writer = NixWriter::builder()
@@ -482,8 +481,7 @@ mod unittests {
     ) {
         let mut builder = Builder::new();
         for chunk in buf.chunks(chunks_size) {
-            builder.write(chunk);
-            builder.wait(Duration::ZERO);
+            builder = builder.block_write(1).write(chunk);
         }
         let mock = builder.build();
         let mut writer = NixWriter::builder().build(mock);
