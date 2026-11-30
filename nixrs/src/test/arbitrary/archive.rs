@@ -3,6 +3,7 @@ use std::io::Cursor;
 
 use ::proptest::prelude::*;
 use bytes::Bytes;
+use proptest::sample::SizeRange;
 
 use crate::archive::NarEvent;
 use crate::test::arbitrary::{arb_filename, arb_path};
@@ -56,34 +57,49 @@ impl NarTree {
     }
 }
 
-fn arb_nar_tree(
-    depth: u32,
-    desired_size: u32,
-    expected_branch_size: u32,
-) -> impl Strategy<Value = NarTree> {
+pub struct NarTreeParams {
+    pub depth: u32,
+    pub desired_size: u32,
+    pub expected_branch_size: u32,
+    pub file_range: SizeRange,
+}
+
+impl Default for NarTreeParams {
+    fn default() -> Self {
+        Self {
+            depth: 20,
+            desired_size: 20,
+            expected_branch_size: 5,
+            file_range: Default::default(),
+        }
+    }
+}
+
+fn arb_nar_tree(args: NarTreeParams) -> impl Strategy<Value = NarTree> {
     let leaf = prop_oneof![
-        (any::<bool>(), any::<Vec<u8>>()).prop_map(|(e, c)| NarTree::File(e, c)),
+        (any::<bool>(), any_with::<Vec<u8>>((args.file_range, ())))
+            .prop_map(|(e, c)| NarTree::File(e, c)),
         arb_path().prop_map(|p| NarTree::Symlink(p.to_str().unwrap().to_owned())),
     ];
-    leaf.prop_recursive(depth, desired_size, expected_branch_size, move |inner| {
-        prop::collection::btree_map(arb_filename(), inner, 0..expected_branch_size as usize)
+    leaf.prop_recursive(
+        args.depth,
+        args.desired_size,
+        args.expected_branch_size,
+        move |inner| {
+            prop::collection::btree_map(
+                arb_filename(),
+                inner,
+                0..args.expected_branch_size as usize,
+            )
             .prop_map(NarTree::Dir)
-    })
+        },
+    )
 }
 
-pub fn arb_nar_events(
-    depth: u32,
-    desired_size: u32,
-    expected_branch_size: u32,
-) -> impl Strategy<Value = Vec<NarEvent<Cursor<Bytes>>>> {
-    arb_nar_tree(depth, desired_size, expected_branch_size).prop_map(|tree| tree.into_events())
+pub fn arb_nar_events(args: NarTreeParams) -> impl Strategy<Value = Vec<NarEvent<Cursor<Bytes>>>> {
+    arb_nar_tree(args).prop_map(|tree| tree.into_events())
 }
 
-pub fn arb_nar_contents(
-    depth: u32,
-    desired_size: u32,
-    expected_branch_size: u32,
-) -> impl Strategy<Value = Bytes> {
-    arb_nar_events(depth, desired_size, expected_branch_size)
-        .prop_map(|events| write_nar(events.iter()))
+pub fn arb_nar_contents(args: NarTreeParams) -> impl Strategy<Value = Bytes> {
+    arb_nar_events(args).prop_map(|events| write_nar(events.iter()))
 }

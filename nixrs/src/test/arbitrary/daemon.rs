@@ -66,12 +66,12 @@ where
 
 #[cfg(feature = "daemon")]
 pub fn arb_nar_item() -> impl Strategy<Value = (ValidPathInfo, test_data::TestNarEvents)> {
-    (any::<ValidPathInfo>(), arb_nar_events(20, 20, 5))
+    (any::<ValidPathInfo>(), arb_nar_events(Default::default()))
 }
 
 #[cfg(feature = "daemon")]
 pub fn arb_nar_contents_item() -> impl Strategy<Value = (ValidPathInfo, Bytes)> {
-    (any::<ValidPathInfo>(), arb_nar_contents(20, 20, 5))
+    (any::<ValidPathInfo>(), arb_nar_contents(Default::default()))
 }
 
 #[cfg(feature = "daemon")]

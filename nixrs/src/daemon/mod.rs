@@ -994,7 +994,7 @@ mod proptests {
         #[test]
         fn proptest_nar_from_path(
             path in any::<StorePath>(),
-            nar_content in arb_nar_contents(20, 20, 5),
+            nar_content in arb_nar_contents(Default::default()),
         )
         {
             let nar_hash = NarHash::digest(&nar_content);
@@ -1031,7 +1031,7 @@ mod proptests {
             info in any::<ValidPathInfo>(),
             repair in any::<bool>(),
             dont_check_sigs in any::<bool>(),
-            nar_content in arb_nar_contents(20, 20, 5),
+            nar_content in arb_nar_contents(Default::default()),
         )
         {
             let now = Instant::now();

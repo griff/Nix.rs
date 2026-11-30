@@ -413,11 +413,12 @@ mod proptests {
     use futures::stream::iter;
     use futures::{StreamExt as _, TryStreamExt as _};
     use proptest::proptest;
+    use proptest::sample::size_range;
     use tempfile::tempdir;
 
     use crate::archive::{NarEvent, NarWriteError, dump, restore};
     use crate::pretty_prop_assert_eq;
-    use crate::test::arbitrary::archive::arb_nar_events;
+    use crate::test::arbitrary::archive::{NarTreeParams, arb_nar_events};
     use crate::test::archive::test_data;
 
     #[test]
@@ -426,7 +427,7 @@ mod proptests {
             .enable_all()
             .build()
             .unwrap();
-        proptest!(|(events in arb_nar_events(8, 256, 10))| {
+        proptest!(|(events in arb_nar_events(NarTreeParams { depth: 8, desired_size: 256, expected_branch_size: 10, file_range: size_range(0..100) }))| {
             r.block_on(async {
                 let dir = tempdir()?;
                 let path = dir.path().join("output");

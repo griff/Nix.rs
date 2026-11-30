@@ -54,7 +54,7 @@ prop_compose! {
 prop_compose! {
     pub fn arb_mock_nar_from_path()(
         path in any::<StorePath>(),
-        result in arb_nar_contents(20, 20, 3)) -> MockOperation {
+        result in arb_nar_contents(Default::default())) -> MockOperation {
         MockOperation::NarFromPath(path, Ok(result))
     }
 }
@@ -94,7 +94,7 @@ prop_compose! {
         path_info in any::<ValidPathInfo>(),
         repair in proptest::bool::ANY,
         dont_check_sigs in proptest::bool::ANY,
-        content in arb_nar_contents(20, 20, 3)) -> MockOperation {
+        content in arb_nar_contents(Default::default())) -> MockOperation {
         MockOperation::AddToStoreNar(AddToStoreNarRequest {
             path_info, repair, dont_check_sigs
         }, content, Ok(()))

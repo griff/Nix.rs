@@ -992,7 +992,7 @@ mod proptests {
             .build()
             .unwrap();
         proptest!(|(
-            content in arb_nar_contents(20, 20, 5),
+            content in arb_nar_contents(Default::default()),
             chunk_size in any::<proptest::sample::Index>(),
         )| {
             let now = Instant::now();
@@ -1038,7 +1038,7 @@ mod proptests {
             .build()
             .unwrap();
         proptest!(|(
-            content in arb_nar_contents(20, 20, 5),
+            content in arb_nar_contents(Default::default()),
             chunk_size in any::<proptest::sample::Index>(),
         )| {
             let now = Instant::now();
