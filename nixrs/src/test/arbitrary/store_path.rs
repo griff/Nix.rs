@@ -1,4 +1,5 @@
 use proptest::prelude::*;
+use proptest::string::string_regex;
 
 use crate::hash::{Algorithm, Hash, Sha256};
 use crate::store_path::{
@@ -92,7 +93,7 @@ impl Arbitrary for ContentAddress {
 }
 
 pub fn arb_output_name() -> impl Strategy<Value = String> {
-    "[a-zA-Z0-9+\\-_?=][a-zA-Z0-9+\\-_?=.]{0,13}"
+    string_regex("[a-zA-Z0-9+\\-_?=][a-zA-Z0-9+\\-_?=.]{0,13}").unwrap()
 }
 
 impl Arbitrary for StorePathHash {
@@ -107,25 +108,23 @@ impl Arbitrary for StorePathHash {
 }
 
 pub fn arb_store_path_name(
-    max: u8,
+    mut max: u8,
     extension: Option<String>,
 ) -> impl Strategy<Value = StorePathName> {
-    "[a-zA-Z0-9+\\-_?=][a-zA-Z0-9+\\-_?=.]{0,210}".prop_map(move |mut s| {
-        let mut max = max;
-        let len = extension.as_ref().map(|e| e.len() + 1).unwrap_or(0) as u8;
-        if max > StorePathName::max_len() as u8 - len {
-            max = StorePathName::max_len() as u8 - len;
-        }
-        max -= 1;
-        if s.len() > max as usize {
-            s.truncate(max as usize);
-        }
-        if let Some(ext) = extension.as_ref() {
-            s.push('.');
-            s.push_str(ext);
-        }
-        s.parse().unwrap()
-    })
+    let len = extension.as_ref().map(|e| e.len() + 1).unwrap_or(0) as u8;
+    if max > StorePathName::max_len() as u8 - len {
+        max = StorePathName::max_len() as u8 - len;
+    }
+    max -= 1;
+    string_regex(&format!("[a-zA-Z0-9+\\-_?=][a-zA-Z0-9+\\-_?=.]{{0,{max}}}"))
+        .unwrap()
+        .prop_map(move |mut s| {
+            if let Some(ext) = extension.as_ref() {
+                s.push('.');
+                s.push_str(ext);
+            }
+            s.parse().unwrap()
+        })
 }
 
 impl Arbitrary for StorePathName {

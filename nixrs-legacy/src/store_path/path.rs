@@ -299,10 +299,10 @@ impl Deref for StorePathName {
 #[cfg(any(test, feature = "test"))]
 pub mod proptest {
     use super::*;
-    use ::proptest::{arbitrary::Arbitrary, prelude::*};
+    use ::proptest::{arbitrary::Arbitrary, prelude::*, string::string_regex};
 
     pub fn arb_output_name() -> impl Strategy<Value = String> {
-        "[a-zA-Z0-9+\\-_?=][a-zA-Z0-9+\\-_?=.]{0,13}"
+        string_regex("[a-zA-Z0-9+\\-_?=][a-zA-Z0-9+\\-_?=.]{0,13}").unwrap()
     }
 
     impl Arbitrary for StorePathHash {
@@ -320,22 +320,24 @@ pub mod proptest {
         max: u8,
         extension: Option<String>,
     ) -> impl Strategy<Value = StorePathName> {
-        "[a-zA-Z0-9+\\-_?=][a-zA-Z0-9+\\-_?=.]{0,210}".prop_map(move |mut s| {
-            let mut max = max;
-            let len = extension.as_ref().map(|e| e.len() + 1).unwrap_or(0) as u8;
-            if max > 211 - len {
-                max = 211 - len;
-            }
-            max -= 1;
-            if s.len() > max as usize {
-                s.truncate(max as usize);
-            }
-            if let Some(ext) = extension.as_ref() {
-                s.push('.');
-                s.push_str(ext);
-            }
-            StorePathName::new(&s).unwrap()
-        })
+        string_regex("[a-zA-Z0-9+\\-_?=][a-zA-Z0-9+\\-_?=.]{0,210}")
+            .unwrap()
+            .prop_map(move |mut s| {
+                let mut max = max;
+                let len = extension.as_ref().map(|e| e.len() + 1).unwrap_or(0) as u8;
+                if max > 211 - len {
+                    max = 211 - len;
+                }
+                max -= 1;
+                if s.len() > max as usize {
+                    s.truncate(max as usize);
+                }
+                if let Some(ext) = extension.as_ref() {
+                    s.push('.');
+                    s.push_str(ext);
+                }
+                StorePathName::new(&s).unwrap()
+            })
     }
 
     impl Arbitrary for StorePathName {

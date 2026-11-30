@@ -1,14 +1,10 @@
-use proptest::{arbitrary::Arbitrary, prelude::*};
+use proptest::{arbitrary::Arbitrary, prelude::*, string::string_regex};
 
 use crate::signature::{SIGNATURE_BYTES, Signature, SignatureSet};
 
-pub fn arb_key_name(max: u8) -> impl Strategy<Value = String> {
-    "[a-zA-Z0-9+\\-_?=][a-zA-Z0-9+\\-_?=.]{0,210}".prop_map(move |mut s| {
-        if s.len() > max as usize {
-            s.truncate(max as usize);
-        }
-        s
-    })
+pub fn arb_key_name(mut max: u8) -> impl Strategy<Value = String> {
+    max = std::cmp::min(max, 210);
+    string_regex(&format!("[a-zA-Z0-9+\\-_?=][a-zA-Z0-9+\\-_?=.]{{0,{max}}}")).unwrap()
 }
 
 pub fn arb_signature(max: u8) -> impl Strategy<Value = Signature> {

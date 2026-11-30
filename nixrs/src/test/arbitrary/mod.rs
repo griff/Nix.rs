@@ -1,6 +1,7 @@
 use std::{path::PathBuf, time::Duration};
 
 use ::proptest::prelude::*;
+use proptest::string::string_regex;
 
 use crate::ByteString;
 
@@ -22,21 +23,22 @@ pub mod signature;
 pub mod store_path;
 
 pub fn arb_filename() -> impl Strategy<Value = String> {
-    "[.][a-zA-Z 0-9?=+]|[.][a-zA-Z 0-9.?=+]{2,}|[a-zA-Z 0-9?=+][a-zA-Z 0-9.?=+]*"
+    string_regex("[.][a-zA-Z 0-9?=+]|[.][a-zA-Z 0-9.?=+]{2,}|[a-zA-Z 0-9?=+][a-zA-Z 0-9.?=+]*")
+        .unwrap()
         .prop_filter("Not cur and parent dir", |s| s != "." && s != "..")
 }
 
 pub fn arb_file_component() -> impl Strategy<Value = String> {
-    "[a-zA-Z 0-9.?=+]+"
+    string_regex("[a-zA-Z 0-9.?=+]+").unwrap()
 }
 
-prop_compose! {
-    pub fn arb_path()(prefix in "[a-zA-Z 0-9.?=+][a-zA-Z 0-9.?=+/]{0,250}", last in arb_filename()) -> PathBuf
-    {
+pub fn arb_path() -> impl Strategy<Value = PathBuf> {
+    let prefix = string_regex("[a-zA-Z 0-9.?=+][a-zA-Z 0-9.?=+/]{0,250}").unwrap();
+    (prefix, arb_filename()).prop_map(|(prefix, last)| {
         let mut ret = PathBuf::from(prefix);
         ret.push(last);
         ret
-    }
+    })
 }
 
 pub fn arb_url_path() -> impl Strategy<Value = String> {
@@ -64,7 +66,7 @@ prop_compose! {
 }
 
 pub fn arb_hostname() -> impl Strategy<Value = String> {
-    "[a-zA-Z0-9_]+"
+    string_regex("[a-zA-Z0-9_]+").unwrap()
 }
 
 pub fn arb_dns_hostname() -> impl Strategy<Value = String> {

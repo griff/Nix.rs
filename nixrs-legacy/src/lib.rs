@@ -45,9 +45,12 @@ pub mod proptest {
     };
 
     use ::proptest::prelude::*;
+    use ::proptest::string::string_regex;
 
     pub fn arb_filename() -> impl Strategy<Value = String> {
-        "[a-zA-Z 0-9.?=+]+".prop_filter("Not cur and parent dir", |s| s != "." && s != "..")
+        string_regex("[a-zA-Z 0-9.?=+]+")
+            .unwrap()
+            .prop_filter("Not cur and parent dir", |s| s != "." && s != "..")
     }
     /*
     pub fn arb_filename() -> impl Strategy<Value=String> {
@@ -56,10 +59,10 @@ pub mod proptest {
     }
     */
     pub fn arb_file_component() -> impl Strategy<Value = String> {
-        "[a-zA-Z 0-9.?=+]+"
+        string_regex("[a-zA-Z 0-9.?=+]+").unwrap()
     }
     prop_compose! {
-        pub fn arb_path()(prefix in "[a-zA-Z 0-9.?=+][a-zA-Z 0-9.?=+/]{0,250}", last in arb_filename()) -> PathBuf
+        pub fn arb_path()(prefix in string_regex("[a-zA-Z 0-9.?=+][a-zA-Z 0-9.?=+/]{0,250}").unwrap(), last in arb_filename()) -> PathBuf
         {
             let mut ret = PathBuf::from(prefix);
             ret.push(last);

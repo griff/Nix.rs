@@ -309,15 +309,17 @@ impl FromStr for SecretKey {
 #[cfg(any(test, feature = "test"))]
 pub mod proptest {
     use super::*;
-    use ::proptest::{arbitrary::Arbitrary, prelude::*};
+    use ::proptest::{arbitrary::Arbitrary, prelude::*, string::string_regex};
 
     pub fn arb_key_name(max: u8) -> impl Strategy<Value = String> {
-        "[a-zA-Z0-9+\\-_?=][a-zA-Z0-9+\\-_?=.]{0,210}".prop_map(move |mut s| {
-            if s.len() > max as usize {
-                s.truncate(max as usize);
-            }
-            s
-        })
+        string_regex("[a-zA-Z0-9+\\-_?=][a-zA-Z0-9+\\-_?=.]{0,210}")
+            .unwrap()
+            .prop_map(move |mut s| {
+                if s.len() > max as usize {
+                    s.truncate(max as usize);
+                }
+                s
+            })
     }
 
     pub fn arb_signature(max: u8) -> impl Strategy<Value = Signature> {
